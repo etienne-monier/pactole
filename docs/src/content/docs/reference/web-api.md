@@ -40,13 +40,29 @@ warning because the ledger is then exposed without authentication.
 | `GET /api/v1/capabilities` | backend capabilities | Discover supported operations |
 | `GET /api/v1/balance` | `BalanceQuery` | Balance sheet at a reference date |
 | `GET /api/v1/income` | `IncomeQuery` | Income and expenses over a period |
+| `GET /api/v1/daily-flow` | `DailyFlowQuery` | Daily income, expenses and net result |
 | `GET /api/v1/expenses` | `ExpensesQuery` | Spending breakdown and comparisons |
 | `GET /api/v1/register` | `RegisterQuery` | Filtered postings with running balances |
 | `GET /api/v1/diagnostics` | `DiagnosticsQuery` | Current project diagnostics |
 
-The dashboard is a UI composition of these endpoints in the MVP. It displays
+The dashboard is a UI composition of these endpoints. It displays
 the current balance and month-to-date income and expenses without introducing
 a second dashboard-specific accounting calculation.
+
+### `GET /api/v1/daily-flow`
+
+Builds daily income and expense activity for an inclusive period. Only
+postings classified as `Income` or `Expenses` are included, so transfers
+between balance-sheet accounts do not appear as income or expenses.
+
+```text
+/api/v1/daily-flow?from=2026-01-01&to=2026-12-31&convert_to=EUR
+```
+
+The response contains `data.commodities` and `data.days`, with `date`, `income`,
+`expenses` and `net` arrays. Every amount is an exact decimal string and
+amounts in different commodities are never combined. When `convert_to` is used, `data.valuation`
+describes the prices used and any conversions that were unavailable.
 
 ## Common response rules
 

@@ -30,7 +30,8 @@ write operations.
 The navigation drawer gives access to:
 
 - **Dashboard** — current section balances, month-to-date income and expenses,
-  a twelve-month balance history, and a monthly expense trend.
+  a twelve-month balance history, monthly results, spending areas, a daily
+  calendar, top earning/spending days, and clickable day details.
 - **Balance sheet** — assets, liabilities and equity at a reference date, with
   an optional valuation currency and date.
 - **Income statement** — income and expenses over a period, grouped by account,
