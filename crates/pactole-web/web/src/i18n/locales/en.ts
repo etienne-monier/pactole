@@ -21,6 +21,7 @@ const en = {
     diagnostics: 'Diagnostics',
     showWarnings: 'Include warnings',
     menu: 'Menu',
+    moreActions: 'More actions',
     close: 'Close',
     page: 'Page',
     rows: '{count} row | {count} rows',

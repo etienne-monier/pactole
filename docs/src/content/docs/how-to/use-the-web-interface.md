@@ -71,6 +71,25 @@ Filters are applied explicitly: edit the fields, then press **Apply**. The
 applied filters are kept in the URL, so a view can be bookmarked or shared.
 Browser back and forward navigation restores the filters and reloads the view.
 
+## Small screens
+
+On a narrow screen the interface adapts:
+
+- the theme, language and privacy actions move into a **⋮** menu of the top
+  bar;
+- the filters are collapsed behind a **Filters** button, next to a chip for
+  each applied filter; the cross of a chip removes that filter;
+- chart axes show abbreviated amounts (`12 k`) and long labels are truncated,
+  while tooltips and the table view keep the exact amounts;
+- the register is a list of entries instead of a table, and the dashboard
+  calendar covers the last four months instead of twelve.
+
+## Privacy mode
+
+The eye button of the top bar hides every amount: tables and key figures are
+blurred, charts are blurred and their tooltips show `•••` instead of the
+amounts. Reveal a blurred table amount by focusing it.
+
 ## Charts and exact amounts
 
 Charts show one series per commodity and never add different commodities
@@ -83,7 +102,7 @@ number is derived from them. Every chart has a table toggle.
 The interface is available in English and French. It starts with the browser
 language when it is supported, then English, and remembers an explicit choice
 in local storage. The light and dark themes follow the system preference until
-you choose one.
+you choose one. Charts, tooltips and the calendar follow the theme.
 
 ## API
 

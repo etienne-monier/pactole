@@ -135,26 +135,54 @@ onMounted(() => {
       <VAppBarTitle class="app-title">{{ t('common.appName') }}</VAppBarTitle>
       <VSpacer />
 
-      <VBtn
-        :icon="amountsHidden ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-        :aria-label="privacyLabel"
-        :title="privacyLabel"
-        :aria-pressed="amountsHidden"
-        :color="amountsHidden ? 'primary' : undefined"
-        @click="toggleAmountsHidden"
-      />
+      <template v-if="mdAndUp">
+        <VBtn
+          :icon="amountsHidden ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+          :aria-label="privacyLabel"
+          :title="privacyLabel"
+          :aria-pressed="amountsHidden"
+          :color="amountsHidden ? 'primary' : undefined"
+          @click="toggleAmountsHidden"
+        />
 
-      <VBtn
-        :icon="theme.global.name.value === 'dark' ? 'mdi-white-balance-sunny' : 'mdi-weather-night'"
-        :aria-label="t('common.theme')"
-        @click="toggleTheme"
-      />
+        <VBtn
+          :icon="theme.global.name.value === 'dark' ? 'mdi-white-balance-sunny' : 'mdi-weather-night'"
+          :aria-label="t('common.theme')"
+          @click="toggleTheme"
+        />
 
-      <VMenu>
+        <VMenu>
+          <template #activator="{ props }">
+            <VBtn v-bind="props" icon="mdi-translate" :aria-label="t('common.language')" />
+          </template>
+          <VList density="compact">
+            <VListItem
+              v-for="item in localeItems"
+              :key="item.value"
+              :active="locale === item.value"
+              :title="item.title"
+              @click="changeLocale(item.value)"
+            />
+          </VList>
+        </VMenu>
+      </template>
+      <VMenu v-else>
         <template #activator="{ props }">
-          <VBtn v-bind="props" icon="mdi-translate" :aria-label="t('common.language')" />
+          <VBtn v-bind="props" icon="mdi-dots-vertical" :aria-label="t('common.moreActions')" />
         </template>
         <VList density="compact">
+          <VListItem
+            :prepend-icon="amountsHidden ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+            :title="privacyLabel"
+            @click="toggleAmountsHidden"
+          />
+          <VListItem
+            :prepend-icon="theme.global.name.value === 'dark' ? 'mdi-white-balance-sunny' : 'mdi-weather-night'"
+            :title="t('common.theme')"
+            @click="toggleTheme"
+          />
+          <VDivider />
+          <VListSubheader>{{ t('common.language') }}</VListSubheader>
           <VListItem
             v-for="item in localeItems"
             :key="item.value"
@@ -209,6 +237,7 @@ onMounted(() => {
 
 <style scoped>
 .app-title {
+  flex: 0 1 auto;
   font-weight: 600;
   letter-spacing: 0.02em;
 }

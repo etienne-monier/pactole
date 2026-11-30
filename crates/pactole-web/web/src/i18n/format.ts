@@ -146,3 +146,11 @@ export function chartNumber(value: string): number | null {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : null
 }
+
+/**
+ * Formats an axis tick compactly (`12 k`). Axis ticks are chart geometry: the
+ * exact amounts stay in tooltips and tables.
+ */
+export function formatAxisNumber(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+}

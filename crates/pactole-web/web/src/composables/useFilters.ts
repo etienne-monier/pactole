@@ -71,5 +71,10 @@ export function useFilters(defaults: Record<string, string>) {
     applied.value = { ...defaults }
   }
 
-  return { filters, applied, query, apply, reset }
+  function clear(key: string): void {
+    filters[key] = defaults[key] ?? ''
+    apply()
+  }
+
+  return { filters, applied, query, apply, reset, clear }
 }

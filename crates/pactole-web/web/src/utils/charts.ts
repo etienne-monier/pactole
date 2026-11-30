@@ -33,6 +33,12 @@ export interface HistoryPoint {
 /** Formatting options shared by the chart builders. */
 export interface ChartOptions {
   format: (value: string, commodity?: string) => string
+  /** Compact tick formatter of the value axis; defaults to `format`. */
+  axisFormat?: (value: string, commodity?: string) => string
+  /** Small screens: no rotated labels, truncated category labels, tighter margins. */
+  compact?: boolean
+  /** Privacy mode: tooltips do not reveal amounts. */
+  hideAmounts?: boolean
   /** Draws bar charts horizontally, categories on the vertical axis. */
   horizontal?: boolean
 }
@@ -253,6 +259,9 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;')
 }
 
+/** Replaces amounts in tooltips while the privacy mode is on. */
+export const HIDDEN_AMOUNT = '•••'
+
 interface TooltipItem {
   axisValueLabel?: string
   dataIndex?: number
@@ -275,22 +284,39 @@ function tooltipFormatter(options: ChartOptions, tooltipCategories?: readonly st
           : item.data?.value === null || item.data?.value === undefined
             ? '—'
             : options.format(String(item.data.value), item.data?.commodity)
-      return `${item.marker ?? ''}${escapeHtml(item.seriesName ?? '')}: ${escapeHtml(rendered)}`
+      return `${item.marker ?? ''}${escapeHtml(item.seriesName ?? '')}: ${escapeHtml(options.hideAmounts ? HIDDEN_AMOUNT : rendered)}`
     })
     return [escapeHtml(title), ...lines].join('<br/>')
   }
 }
 
-function categoryAxis(data: ChartData) {
+function categoryAxis(data: ChartData, options: ChartOptions) {
   return {
     type: 'category' as const,
     data: data.categories,
     axisLabel: {
       interval: 0,
       hideOverlap: true,
-      rotate: data.categories.length > 6 ? 30 : 0,
+      rotate: !options.compact && data.categories.length > 6 ? 30 : 0,
+      ...(options.compact ? { fontSize: 11, width: 84, overflow: 'truncate' as const } : {}),
     },
   }
+}
+
+/** Grid margins of the cartesian charts. */
+function grid(data: ChartData, options: ChartOptions) {
+  return {
+    left: options.compact ? 0 : 8,
+    right: options.compact ? 8 : 16,
+    top: data.series.length > 1 ? 48 : 16,
+    bottom: 8,
+    containLabel: true,
+  }
+}
+
+/** Height of a horizontal bar chart: one band per row. */
+export function horizontalChartHeight(rows: number): number {
+  return Math.max(160, rows * 32 + 48)
 }
 
 function valueAxis(data: ChartData, options: ChartOptions) {
@@ -299,7 +325,8 @@ function valueAxis(data: ChartData, options: ChartOptions) {
   return {
     type: 'value' as const,
     axisLabel: {
-      formatter: (value: number) => options.format(String(value), commodity),
+      formatter: (value: number) => (options.axisFormat ?? options.format)(String(value), commodity),
+      ...(options.compact ? { fontSize: 11 } : {}),
     },
   }
 }
@@ -310,18 +337,12 @@ function legend(data: ChartData) {
 
 /** Builds a bar chart option. Tooltips and axes keep exact decimal strings. */
 export function buildBarOption(data: ChartData, options: ChartOptions): EChartsOption {
-  const categories = categoryAxis(data)
+  const categories = categoryAxis(data, options)
   const values = valueAxis(data, options)
   return {
     aria: { enabled: true },
     animation: false,
-    grid: {
-      left: 8,
-      right: 16,
-      top: data.series.length > 1 ? 48 : 16,
-      bottom: 8,
-      containLabel: true,
-    },
+    grid: grid(data, options),
     legend: legend(data),
     tooltip: {
       ...chartTooltipBase(),
@@ -353,20 +374,14 @@ export function buildLineOption(data: ChartData, options: ChartOptions): ECharts
   return {
     aria: { enabled: true },
     animation: false,
-    grid: {
-      left: 8,
-      right: 16,
-      top: data.series.length > 1 ? 48 : 16,
-      bottom: 8,
-      containLabel: true,
-    },
+    grid: grid(data, options),
     legend: legend(data),
     tooltip: {
       ...chartTooltipBase(),
       trigger: 'axis',
       formatter: tooltipFormatter(options, data.tooltipCategories),
     },
-    xAxis: categoryAxis(data),
+    xAxis: categoryAxis(data, options),
     yAxis: valueAxis(data, options),
     series: data.series.map((series) => ({
       name: series.name,
@@ -455,7 +470,7 @@ export function buildCashFlowOption(data: ChartData, options: ChartOptions): ECh
     aria: { enabled: true },
     animation: false,
     color: [FLOW_COLORS.income, FLOW_COLORS.expenses, FLOW_COLORS.net],
-    grid: { left: 8, right: 16, top: 48, bottom: 8, containLabel: true },
+    grid: { ...grid(data, options), top: 48 },
     legend: legend(data),
     tooltip: {
       ...chartTooltipBase(),
@@ -463,12 +478,14 @@ export function buildCashFlowOption(data: ChartData, options: ChartOptions): ECh
       axisPointer: { type: 'shadow' },
       formatter: tooltipFormatter(options, data.tooltipCategories),
     },
-    xAxis: categoryAxis(data),
+    xAxis: categoryAxis(data, options),
     // Expenses are drawn below the axis but remain positive amounts.
     yAxis: {
       type: 'value',
       axisLabel: {
-        formatter: (value: number) => options.format(String(Math.abs(value)), income?.commodity),
+        formatter: (value: number) =>
+          (options.axisFormat ?? options.format)(String(Math.abs(value)), income?.commodity),
+        ...(options.compact ? { fontSize: 11 } : {}),
       },
     },
     series: [

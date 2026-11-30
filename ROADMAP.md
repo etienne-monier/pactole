@@ -540,6 +540,8 @@ backend or adding accounting logic to the UI.*
 - [ ] Show each spending category against its average over the last twelve
   months on the dashboard. It needs a core calculation over calendar months:
   the comparison report requires two periods of the same length.
+- [ ] Group the diagnostics view by file, with the error and warning counts of
+  each file in its header.
 - [ ] Add the budget view once Phase 6 exists.
 - [x] Ship the front-end as embedded static assets, without requiring Node.js
   at runtime.

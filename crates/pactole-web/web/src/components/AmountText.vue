@@ -22,15 +22,17 @@ const parts = computed(() =>
   <span class="amount-text">
     <template v-for="(part, index) in parts" :key="`${part.commodity}-${index}`">
       <span v-if="index > 0" class="amount-separator"> · </span>
-      <MaskedValue :text="part.text" />
-      <span class="amount-commodity">{{ part.commodity }}</span>
+      <span class="amount-part">
+        <MaskedValue :text="part.text" />
+        <span class="amount-commodity">{{ part.commodity }}</span>
+      </span>
     </template>
     <span v-if="parts.length === 0" class="amount-empty">—</span>
   </span>
 </template>
 
 <style scoped>
-.amount-text {
+.amount-part {
   white-space: nowrap;
 }
 .amount-commodity {

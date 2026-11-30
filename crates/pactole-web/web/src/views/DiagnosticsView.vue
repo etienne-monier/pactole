@@ -16,7 +16,7 @@ import { isTrue } from '@/utils/params'
 const { t } = useI18n()
 const { refreshKey } = useRefresh()
 
-const { filters, applied, apply, reset } = useFilters({ include_warnings: 'true' })
+const { filters, applied, query, apply, reset, clear } = useFilters({ include_warnings: 'true' })
 
 const showWarnings = computed({
   get: () => isTrue(filters.include_warnings),
@@ -57,7 +57,7 @@ const warnings = computed(
       </template>
     </PageHeader>
 
-    <FilterCard @apply="apply" @reset="reset">
+    <FilterCard :active="query" @apply="apply" @reset="reset" @clear="clear">
       <VSwitch
         v-model="showWarnings"
         :label="t('diagnostics.showWarnings')"

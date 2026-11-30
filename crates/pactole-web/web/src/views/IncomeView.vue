@@ -16,16 +16,18 @@ import ReportTable from '@/components/ReportTable.vue'
 import SummaryNotice from '@/components/SummaryNotice.vue'
 import ValuationDetails from '@/components/ValuationDetails.vue'
 import { useAsync } from '@/composables/useAsync'
+import { useChartFormat } from '@/composables/useChartFormat'
 import { useChartReport } from '@/composables/useChartReport'
 import { useFilters } from '@/composables/useFilters'
 import { useRefresh } from '@/composables/useRefresh'
 import { useSummaryCurrency } from '@/composables/useSummaryCurrency'
 import { translateReportLabel } from '@/i18n'
-import { formatDecimal, formatMonth } from '@/i18n/format'
+import { formatMonth } from '@/i18n/format'
 import {
   FLOW_COLORS,
   amountSeries,
   buildBarOption,
+  horizontalChartHeight,
   buildCashFlowOption,
   cashFlowChartData,
   rowsToChartData,
@@ -43,7 +45,7 @@ const BREAKDOWN_LIMIT = 8
 const { t, locale } = useI18n()
 const { refreshKey } = useRefresh()
 
-const { filters, applied, apply, reset } = useFilters({
+const { filters, applied, query, apply, reset, clear } = useFilters({
   from: yearStartIso(),
   to: todayIso(),
   by: 'account',
@@ -131,9 +133,7 @@ const currency = computed(() => summary.resolve(observed.value))
 const needsCurrency = computed(() => !currency.value && observed.value.length > 1)
 const missing = computed(() => cashFlow.data.value?.data.valuation?.missing ?? [])
 
-const chartFormat = computed(() => ({
-  format: (value: string) => formatDecimal(value, locale.value),
-}))
+const chartFormat = useChartFormat()
 
 const cashFlowData = computed(() => {
   if (!currency.value || months.value.length === 0) return null
@@ -180,7 +180,7 @@ const periodHint = computed(() =>
   <div class="page-stack">
     <PageHeader :title="t('income.title')" :subtitle="t('income.subtitle')" />
 
-    <FilterCard @apply="apply" @reset="reset">
+    <FilterCard :active="query" @apply="apply" @reset="reset" @clear="clear">
       <DateField v-model="filters.from" :label="t('common.from')" />
       <DateField v-model="filters.to" :label="t('common.to')" :error="Boolean(dateError)" :error-messages="dateError ? t('common.invalidDateRange') : undefined" />
       <VSelect v-model="filters.by" :items="groupingItems" :label="t('common.groupedBy')" />
@@ -255,6 +255,7 @@ const periodHint = computed(() =>
           :hint="t('income.breakdownHint')"
           :option="sources.option"
           :data="sources.data"
+          :height="horizontalChartHeight(sources.data?.categories.length ?? 0)"
           :loading="chartLoading"
         />
         <ChartCard
@@ -263,6 +264,7 @@ const periodHint = computed(() =>
           :hint="t('income.breakdownHint')"
           :option="categories.option"
           :data="categories.data"
+          :height="horizontalChartHeight(categories.data?.categories.length ?? 0)"
           :loading="chartLoading"
         />
       </div>

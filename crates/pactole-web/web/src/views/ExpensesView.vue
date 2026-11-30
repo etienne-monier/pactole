@@ -14,11 +14,12 @@ import LoadingBlock from '@/components/LoadingBlock.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ReportTable from '@/components/ReportTable.vue'
 import ValuationDetails from '@/components/ValuationDetails.vue'
+import { useChartFormat } from '@/composables/useChartFormat'
 import { useChartReport } from '@/composables/useChartReport'
 import { useFilters } from '@/composables/useFilters'
 import { useRefresh } from '@/composables/useRefresh'
 import { translateReportLabel } from '@/i18n'
-import { formatDate, formatDecimal, formatMonth } from '@/i18n/format'
+import { formatDate, formatMonth } from '@/i18n/format'
 import {
   buildBarOption,
   comparisonChartData,
@@ -39,7 +40,7 @@ import { scopeText } from '@/utils/report'
 const { t, locale } = useI18n()
 const { refreshKey } = useRefresh()
 
-const { filters, applied, apply, reset } = useFilters({
+const { filters, applied, query, apply, reset, clear } = useFilters({
   from: yearStartIso(),
   to: todayIso(),
   by: 'account',
@@ -203,10 +204,9 @@ const chartData = computed(() => {
     tooltipCategories: rows.map((row) => formatMonth(row.label, locale.value)),
   }
 })
+const chartFormat = useChartFormat()
 const chartOption = computed(() =>
-  chartData.value
-    ? buildBarOption(chartData.value, { format: (value) => formatDecimal(value, locale.value) })
-    : null,
+  chartData.value ? buildBarOption(chartData.value, chartFormat.value) : null,
 )
 
 const comparisonData = computed(() =>
@@ -223,9 +223,7 @@ const comparisonData = computed(() =>
 )
 const comparisonOption = computed(() =>
   comparisonData.value
-    ? buildBarOption(comparisonData.value, {
-        format: (value) => formatDecimal(value, locale.value),
-      })
+    ? buildBarOption(comparisonData.value, chartFormat.value)
     : null,
 )
 
@@ -238,7 +236,7 @@ function periodText(period: ComparisonPeriod): string {
   <div class="page-stack">
     <PageHeader :title="t('expenses.title')" :subtitle="t('expenses.subtitle')" />
 
-    <FilterCard @apply="apply" @reset="reset">
+    <FilterCard :active="query" @apply="apply" @reset="reset" @clear="clear">
       <DateField v-model="filters.from" :label="t('common.from')" />
       <DateField v-model="filters.to" :label="t('common.to')" :error="Boolean(dateError)" :error-messages="dateError ? t('common.invalidDateRange') : undefined" />
       <VSelect v-model="filters.by" :items="groupingItems" :label="t('common.groupedBy')" />

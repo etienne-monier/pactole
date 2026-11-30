@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Small screens and dark charts:** the top bar moves its secondary actions
+  into a menu, the filters collapse behind a summary of the active ones with
+  removable chips, the register becomes a list, the dashboard calendar covers
+  four months, chart heights adapt and horizontal charts size to their rows.
+  Chart axes show abbreviated amounts and charts, tooltips and the calendar
+  follow the dark theme. In privacy mode, tooltips no longer reveal amounts.
+
 - **Balance sheet and income statement overviews:** both pages now start with
   key figures and charts built from the server's exact results: net worth, its
   change and twelve-month curve and the largest asset and liability accounts

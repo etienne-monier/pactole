@@ -34,4 +34,12 @@ defineProps<{ title: string; subtitle?: string }>()
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+@media (max-width: 600px) {
+  .page-header-actions {
+    width: 100%;
+  }
+  .page-header-actions :slotted(*) {
+    flex: 1 1 auto;
+  }
+}
 </style>

@@ -276,7 +276,10 @@ pactole/
      geometry, and never sums different commodities. `useChartReport` loads a
      report plus, when charts need another request (fixed account depth, summary
      currency), a second one; `useSummaryCurrency` resolves the currency of the
-     key figures (filter, then `[reports] currency`, then the only commodity).
+     key figures (filter, then `[reports] currency`, then the only commodity);
+     `useChartFormat` supplies the locale, compact (small screen) and privacy
+     options of the chart builders, and `utils/chartTheme.ts` the ECharts
+     themes that follow the Vuetify theme.
      Views: dashboard,
      balance sheet, income statement, expenses (with comparison), register and
      diagnostics.

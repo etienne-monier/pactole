@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 
 import {
   fetchBalanceSeries,
@@ -23,8 +24,9 @@ import LoadingBlock from '@/components/LoadingBlock.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Sparkline from '@/components/Sparkline.vue'
 import { useAsync } from '@/composables/useAsync'
+import { useChartFormat } from '@/composables/useChartFormat'
 import { useRefresh } from '@/composables/useRefresh'
-import { formatDate, formatDecimal, formatMonth } from '@/i18n/format'
+import { formatDate, formatMonth } from '@/i18n/format'
 import {
   FLOW_COLORS,
   amountSeries,
@@ -48,9 +50,12 @@ const { t, locale } = useI18n()
 const { refreshKey } = useRefresh()
 const route = useRoute()
 const router = useRouter()
+const { smAndDown } = useDisplay()
 
 const today = todayIso()
 const period = monthRange(12)
+// A narrow screen shows fewer calendar months, so the cells stay readable.
+const calendarPeriod = computed(() => (smAndDown.value ? monthRange(4) : period))
 // One more month end than displayed, so the first displayed month has a change.
 const worthDates = monthEnds(13)
 const historyDates = monthEnds(12)
@@ -148,7 +153,10 @@ const recent = useAsync(async (signal) => {
 })
 
 const daily = useAsync((signal) =>
-  fetchDailyFlow({ from: period.from, to: period.to, ...conversion() }, { signal }),
+  fetchDailyFlow(
+    { from: calendarPeriod.value.from, to: calendarPeriod.value.to, ...conversion() },
+    { signal },
+  ),
 )
 
 watch(refreshKey, () => {
@@ -164,6 +172,10 @@ watch([refreshKey, settingsReady, explicitCurrency], () => {
 }, { immediate: true })
 
 watch([month, explicitCurrency], () => void monthDetail.run())
+
+watch(() => calendarPeriod.value.from, () => {
+  if (calendarPanel.value.length > 0) void daily.run()
+})
 
 watch(calendarPanel, (open) => {
   if (open.length > 0 && !daily.data.value) void daily.run()
@@ -188,9 +200,7 @@ const savingsRate = computed(() =>
   savingsRateText(month.value?.savings_rate, currency.value, locale.value),
 )
 
-const chartFormat = computed(() => ({
-  format: (value: string) => formatDecimal(value, locale.value),
-}))
+const chartFormat = useChartFormat()
 
 const cashFlowData = computed(() =>
   currency.value
@@ -443,8 +453,8 @@ function openDay(date: string): void {
               v-else
               :days="daily.data.value.data.days"
               :commodity="currency"
-              :from="period.from"
-              :to="period.to"
+              :from="calendarPeriod.from"
+              :to="calendarPeriod.to"
               @select="openDay"
             />
           </VExpansionPanelText>

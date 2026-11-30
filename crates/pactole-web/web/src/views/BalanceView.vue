@@ -16,16 +16,18 @@ import ReportTable from '@/components/ReportTable.vue'
 import SummaryNotice from '@/components/SummaryNotice.vue'
 import ValuationDetails from '@/components/ValuationDetails.vue'
 import { useAsync } from '@/composables/useAsync'
+import { useChartFormat } from '@/composables/useChartFormat'
 import { useChartReport } from '@/composables/useChartReport'
 import { useFilters } from '@/composables/useFilters'
 import { useRefresh } from '@/composables/useRefresh'
 import { useSummaryCurrency } from '@/composables/useSummaryCurrency'
 import { translateReportLabel } from '@/i18n'
-import { formatDate, formatDecimal, formatMonth } from '@/i18n/format'
+import { formatDate, formatMonth } from '@/i18n/format'
 import {
   FLOW_COLORS,
   amountSeries,
   buildBarOption,
+  horizontalChartHeight,
   buildLineOption,
   netWorthChartData,
   rowsToChartData,
@@ -43,7 +45,7 @@ const BREAKDOWN_LIMIT = 8
 const { t, locale } = useI18n()
 const { refreshKey } = useRefresh()
 
-const { filters, applied, apply, reset } = useFilters({
+const { filters, applied, query, apply, reset, clear } = useFilters({
   as_of: todayIso(),
   depth: '',
   convert_to: '',
@@ -118,9 +120,7 @@ const missing = computed(() =>
   [...new Set(points.value.flatMap((point) => point.valuation?.missing ?? []))].sort(),
 )
 
-const chartFormat = computed(() => ({
-  format: (value: string) => formatDecimal(value, locale.value),
-}))
+const chartFormat = useChartFormat()
 
 const netWorthData = computed(() => {
   if (!currency.value) return null
@@ -151,7 +151,7 @@ const liabilities = computed(() => breakdown('Liabilities'))
   <div class="page-stack">
     <PageHeader :title="t('balance.title')" :subtitle="t('balance.subtitle')" />
 
-    <FilterCard @apply="apply" @reset="reset">
+    <FilterCard :active="query" @apply="apply" @reset="reset" @clear="clear">
       <DateField v-model="filters.as_of" :label="t('common.asOf')" />
       <VTextField v-model="filters.depth" type="number" min="1" step="1" :label="t('common.depth')" />
       <VTextField v-model="filters.convert_to" :label="t('common.currency')" />
@@ -216,6 +216,7 @@ const liabilities = computed(() => breakdown('Liabilities'))
           :hint="t('balance.breakdownHint')"
           :option="assets.option"
           :data="assets.data"
+          :height="horizontalChartHeight(assets.data?.categories.length ?? 0)"
           :loading="chartLoading"
         />
         <ChartCard
@@ -225,6 +226,7 @@ const liabilities = computed(() => breakdown('Liabilities'))
           :hint="t('balance.breakdownHint')"
           :option="liabilities.option"
           :data="liabilities.data"
+          :height="horizontalChartHeight(liabilities.data?.categories.length ?? 0)"
           :loading="chartLoading"
         />
       </div>

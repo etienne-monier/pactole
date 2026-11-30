@@ -23,6 +23,7 @@ const fr: typeof en = {
     diagnostics: 'Diagnostics',
     showWarnings: 'Inclure les avertissements',
     menu: 'Menu',
+    moreActions: "Plus d'actions",
     close: 'Fermer',
     page: 'Page',
     rows: 'Aucune ligne | 1 ligne | {count} lignes',

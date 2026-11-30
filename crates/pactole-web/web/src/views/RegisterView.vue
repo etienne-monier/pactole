@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDisplay } from 'vuetify'
 
 import { fetchAccounts, fetchRegister } from '@/api/client'
 import type { RegisterParams } from '@/api/types'
@@ -14,6 +15,7 @@ import LoadingBlock from '@/components/LoadingBlock.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ValuationDetails from '@/components/ValuationDetails.vue'
 import { useAsync } from '@/composables/useAsync'
+import { useChartFormat } from '@/composables/useChartFormat'
 import { useFilters } from '@/composables/useFilters'
 import { useRefresh } from '@/composables/useRefresh'
 import { formatDate, formatDecimal } from '@/i18n/format'
@@ -22,11 +24,12 @@ import { accountSuggestions } from '@/utils/accounts'
 import { isTrue, optional } from '@/utils/params'
 
 const { t, locale } = useI18n()
+const { smAndDown } = useDisplay()
 const { refreshKey } = useRefresh()
 
 const PAGE_SIZE = 50
 
-const { filters, applied, apply, reset } = useFilters({
+const { filters, applied, query, apply, reset, clear } = useFilters({
     account: '',
     from: '',
     to: '',
@@ -126,12 +129,9 @@ const balanceData = computed(() => {
         })),
     )
 })
+const chartFormat = useChartFormat()
 const balanceOption = computed(() =>
-    balanceData.value
-        ? buildLineOption(balanceData.value, {
-            format: (value) => formatDecimal(value, locale.value),
-        })
-        : null,
+    balanceData.value ? buildLineOption(balanceData.value, chartFormat.value) : null,
 )
 </script>
 
@@ -139,7 +139,7 @@ const balanceOption = computed(() =>
     <div class="page-stack">
         <PageHeader :title="t('register.title')" :subtitle="t('register.subtitle')" />
 
-        <FilterCard @apply="applyFilters" @reset="reset">
+        <FilterCard :active="query" @apply="applyFilters" @reset="reset" @clear="clear">
             <VAutocomplete v-model="filters.account" :items="accountOptions" :label="t('common.account')"
                 :error-messages="accountError" clearable hide-no-data />
             <DateField v-model="filters.from" :label="t('common.from')" />
@@ -168,6 +168,20 @@ const balanceOption = computed(() =>
                     <VAlert v-if="entries.length === 0" type="info" variant="tonal">
                         {{ t('common.noData') }}
                     </VAlert>
+                    <VList v-else-if="smAndDown" lines="two" density="compact" class="register-list">
+                        <VListItem v-for="(entry, index) in pagedEntries" :key="index"
+                            :title="entry.payee || entry.narration || '—'"
+                            :subtitle="`${formatDate(entry.date, locale)} · ${entry.account}`">
+                            <template #append>
+                                <div class="register-amounts">
+                                    <AmountText :amounts="entry.amount ? [entry.amount] : []" />
+                                    <div class="text-caption text-medium-emphasis">
+                                        <AmountText :amounts="entry.balance.filter((balance) => balance.commodity === entry.amount?.commodity)" />
+                                    </div>
+                                </div>
+                            </template>
+                        </VListItem>
+                    </VList>
                     <div v-else class="table-wrapper">
                         <VTable density="compact">
                             <thead>
@@ -217,6 +231,11 @@ const balanceOption = computed(() =>
 <style scoped>
 .table-wrapper {
     overflow-x: auto;
+}
+
+.register-amounts {
+    text-align: right;
+    max-width: 45%;
 }
 
 .nowrap {

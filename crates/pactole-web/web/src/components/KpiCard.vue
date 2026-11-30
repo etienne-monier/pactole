@@ -93,4 +93,9 @@ const changeIcon = computed(() =>
 .kpi-sparkline {
   margin-top: auto;
 }
+@media (max-width: 600px) {
+  .kpi-value {
+    font-size: 1.25rem;
+  }
+}
 </style>
