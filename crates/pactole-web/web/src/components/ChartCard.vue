@@ -71,8 +71,7 @@ const rows = computed(() => {
             <VCardTitle>{{ title }}</VCardTitle>
             <VCardSubtitle v-if="hint">{{ hint }}</VCardSubtitle>
             <template #append>
-                <VBtnToggle v-model="mode" size="small" color="primary" variant="outlined" divided mandatory
-                    selected-class="bg-primary">
+                <VBtnToggle v-model="mode" size="small" variant="outlined" divided mandatory class="chart-mode-toggle">
                     <VBtn value="chart" rounded="0" icon="mdi-chart-line" :aria-label="t('common.chart')" />
                     <VBtn value="table" rounded="0" icon="mdi-table" :aria-label="t('common.table')" />
                 </VBtnToggle>
@@ -110,6 +109,15 @@ const rows = computed(() => {
 </template>
 
 <style scoped>
+.chart-mode-toggle :deep(.v-btn) {
+    color: rgb(var(--v-theme-primary));
+}
+
+.chart-mode-toggle :deep(.v-btn.v-btn--active) {
+    background: rgb(var(--v-theme-primary));
+    color: rgb(var(--v-theme-on-primary));
+}
+
 .chart-card :deep(.v-card-title),
 .chart-card :deep(.v-card-subtitle) {
     white-space: normal;
