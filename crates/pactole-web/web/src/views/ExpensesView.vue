@@ -21,16 +21,16 @@ import { translateReportLabel } from '@/i18n'
 import { formatDate, formatDecimal, formatMonth } from '@/i18n/format'
 import {
   buildBarOption,
-  buildLineOption,
   comparisonChartData,
-  mainSectionRows,
   rowsToChartData,
-  topRows,
 } from '@/utils/charts'
 import { dateRangeError, todayIso, previousPeriod, yearStartIso } from '@/utils/dates'
 import {
+  expenseChartParams,
+  expenseChartRows,
   expensesGrouping,
   expensesParams,
+  monthsSpanYears,
   normalizeExpensesFilters,
 } from '@/utils/expenses'
 import { isTrue, optional } from '@/utils/params'
@@ -143,11 +143,13 @@ watch(
   { immediate: true },
 )
 
+const appliedGrouping = computed(() => expensesGrouping(applied.value.by))
 const groupingLabel = computed(
-  () => groupingItems.value.find((item) => item.value === filters.by)?.title ?? '',
+  () => groupingItems.value.find((item) => item.value === appliedGrouping.value)?.title ?? '',
 )
 
 const params = computed(() => expensesParams(applied.value))
+const chartParams = computed(() => expenseChartParams(params.value))
 const dateError = computed(() => dateRangeError(filters.from, filters.to))
 const comparisonDateError = computed(() =>
   filters.compare === 'absolute'
@@ -158,24 +160,52 @@ const comparisonDateError = computed(() =>
 const { data, error, loading, run } = useAsync((signal) =>
   fetchExpenses(params.value, { signal }),
 )
+const chartRequest = useAsync((signal) =>
+  fetchExpenses(chartParams.value ?? params.value, { signal }),
+)
 
 watch([params, refreshKey], () => {
-  if (!dateError.value && !comparisonDateError.value) void run()
+  if (dateError.value || comparisonDateError.value) return
+  void run()
+  if (chartParams.value) void chartRequest.run()
 }, { immediate: true })
 
 const report = computed(() => data.value?.data.current ?? null)
 const comparison = computed(() => data.value?.data.comparison ?? null)
 const diagnostics = computed(() => data.value?.diagnostics ?? [])
 
-const chartRows = computed(() => (report.value ? topRows(mainSectionRows(report.value), 15) : []))
+// Charts use their own fixed-depth response when the table shows every
+// account level, so no amount is drawn twice.
+const chartResponse = computed(() => (chartParams.value ? chartRequest.data.value : data.value))
+const chartLoading = computed(() => (chartParams.value ? chartRequest.loading.value : loading.value))
+const chartReport = computed(() => chartResponse.value?.data.current ?? null)
+const chartComparison = computed(() => chartResponse.value?.data.comparison ?? null)
+
+const chartHint = computed(() => {
+  const parts = [`${t('common.groupedBy')} · ${groupingLabel.value}`]
+  if (chartParams.value) {
+    parts.push(t('expenses.chartDepthHint', { depth: chartParams.value.depth }))
+  }
+  if (appliedGrouping.value === 'tag') {
+    parts.push(t('expenses.tagOverlapHint'))
+  }
+  return parts.join(' · ')
+})
+
 const chartData = computed(() => {
-  if (!report.value) {
+  if (!chartReport.value) {
     return null
   }
-  const by = expensesGrouping(applied.value.by)
-  return rowsToChartData(chartRows.value, (label) =>
-    by === 'month' ? formatMonth(label, locale.value, false) : label,
-  )
+  const grouping = appliedGrouping.value
+  const rows = expenseChartRows(chartReport.value, grouping)
+  if (grouping !== 'month') {
+    return rowsToChartData(rows)
+  }
+  const withYear = monthsSpanYears(rows.map((row) => row.label))
+  return {
+    ...rowsToChartData(rows, (label) => formatMonth(label, locale.value, withYear)),
+    tooltipCategories: rows.map((row) => formatMonth(row.label, locale.value)),
+  }
 })
 const chartOption = computed(() =>
   chartData.value
@@ -184,9 +214,9 @@ const chartOption = computed(() =>
 )
 
 const comparisonData = computed(() =>
-  comparison.value
+  chartComparison.value
     ? comparisonChartData(
-        comparison.value,
+        chartComparison.value,
         {
           current: t('expenses.current'),
           previous: t('expenses.previous'),
@@ -197,7 +227,7 @@ const comparisonData = computed(() =>
 )
 const comparisonOption = computed(() =>
   comparisonData.value
-    ? buildLineOption(comparisonData.value, {
+    ? buildBarOption(comparisonData.value, {
         format: (value) => formatDecimal(value, locale.value),
       })
     : null,
@@ -280,6 +310,7 @@ function periodText(period: ComparisonPeriod): string {
     </FilterCard>
 
     <ErrorAlert v-if="error" :error="error" />
+    <ErrorAlert v-else-if="chartParams && chartRequest.error.value" :error="chartRequest.error.value" />
     <LoadingBlock v-if="loading && !report" />
 
     <template v-if="report">
@@ -296,9 +327,10 @@ function periodText(period: ComparisonPeriod): string {
 
       <ChartCard
         :title="t('expenses.title')"
-        :hint="t('common.groupedBy') + ' · ' + groupingLabel"
+        :hint="chartHint"
         :option="chartOption"
         :data="chartData"
+        :loading="chartLoading"
       />
 
       <template v-if="comparison">
@@ -322,6 +354,7 @@ function periodText(period: ComparisonPeriod): string {
           :hint="t('expenses.current') + ' / ' + t('expenses.previous')"
           :option="comparisonOption"
           :data="comparisonData"
+          :loading="chartLoading"
         />
       </template>
 

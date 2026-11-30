@@ -29,18 +29,30 @@ write operations.
 
 The navigation drawer gives access to:
 
-- **Dashboard** — current section balances, month-to-date income and expenses,
-  a twelve-month balance history, monthly results, spending areas, a daily
-  calendar, top earning/spending days, and clickable day details.
+- **Dashboard** — a household overview in a single reference currency (the
+  `[reports] currency` setting, a choice in the page header, or the only
+  commodity of the ledger):
+  - four key figures with a sparkline: net worth and its change over the
+    month, income, expenses, and savings with the savings rate. A toggle
+    switches between the current and the previous complete month;
+  - a twelve-month cash-flow chart (income above the axis, expenses below,
+    balance as a line); selecting a month opens the expenses of that month;
+  - net worth over time, spending by category (accounts at level 2) and the
+    top payees of the selected month;
+  - the balance of each asset account with its twelve-month trend, and the
+    latest movements on the asset accounts;
+  - a collapsed daily spending calendar whose days link to a day detail.
 - **Balance sheet** — assets, liabilities and equity at a reference date, with
   an optional valuation currency and date.
 - **Income statement** — income and expenses over a period, grouped by account,
   payee or tag.
 - **Expenses** — spending breakdown grouped by account, payee, tag or month,
-  with optional comparison against another period.
+  with optional comparison against another period. When the table shows every
+  account level, the charts group accounts at level 2 so no amount is drawn
+  twice; monthly charts keep the calendar order.
 - **Register** — filtered postings with their running balance, and a balance
   chart when the filter targets a single account. The account filter offers
-  accounts discovered in the balance report.
+  every declared account and its parent accounts.
 - **Diagnostics** — syntax, lowering, include, analysis and business
   diagnostics, with their stable code and source location. A source location
   can be copied for use in an editor.

@@ -1,14 +1,22 @@
 import type {
+  AccountsResponse,
   BalanceParams,
   CapabilitiesResponse,
+  CashFlowParams,
+  CashFlowResponse,
+  DailyFlowParams,
+  DailyFlowResponse,
   DiagnosticsParams,
   DiagnosticsResponse,
   ExpensesParams,
   ExpensesResponse,
   IncomeParams,
+  NetWorthParams,
+  NetWorthResponse,
   RegisterParams,
   RegisterResponse,
   ReportResponse,
+  SettingsResponse,
 } from './types'
 
 /** One query string value accepted by the API client. */
@@ -141,6 +149,33 @@ export function fetchCapabilities(options: RequestOptions = {}): Promise<Capabil
   return getJson<CapabilitiesResponse>('/capabilities', {}, options)
 }
 
+/** Reads the report settings resolved from `pactole.toml`. */
+export function fetchSettings(options: RequestOptions = {}): Promise<SettingsResponse> {
+  return getJson<SettingsResponse>('/settings', {}, options)
+}
+
+/** Builds the monthly income and expenses of a period. */
+export function fetchCashFlow(
+  params: CashFlowParams,
+  options: RequestOptions = {},
+): Promise<CashFlowResponse> {
+  return getJson<CashFlowResponse>('/cash-flow', params, options)
+}
+
+/** Builds assets, liabilities and net worth at several sorted dates. */
+export function fetchNetWorth(
+  dates: readonly string[],
+  params: NetWorthParams = {},
+  options: RequestOptions = {},
+): Promise<NetWorthResponse> {
+  return getJson<NetWorthResponse>('/net-worth', { ...params, dates: dates.join(',') }, options)
+}
+
+/** Lists the accounts opened in the journal. */
+export function fetchAccounts(options: RequestOptions = {}): Promise<AccountsResponse> {
+  return getJson<AccountsResponse>('/accounts', {}, options)
+}
+
 /** Builds a balance sheet. */
 export function fetchBalance(
   params: BalanceParams,
@@ -155,6 +190,14 @@ export function fetchIncome(
   options: RequestOptions = {},
 ): Promise<ReportResponse> {
   return getJson<ReportResponse>('/income', params, options)
+}
+
+/** Builds daily income and expense activity. */
+export function fetchDailyFlow(
+  params: DailyFlowParams,
+  options: RequestOptions = {},
+): Promise<DailyFlowResponse> {
+  return getJson<DailyFlowResponse>('/daily-flow', params, options)
 }
 
 /** Builds an expense breakdown. */
@@ -181,28 +224,30 @@ export function fetchDiagnostics(
   return getJson<DiagnosticsResponse>('/diagnostics', params, options)
 }
 
-/**
- * Loads balance points with a bounded concurrency.
- *
- * Each point is an independent `balance` request, cached by the client. A
- * failing point does not abort the others: the caller receives the successful
- * points and the failures.
- */
+/** One balance sheet of a series, keyed by its reference date. */
 export interface BalanceSeriesPoint {
   date: string
   response: ReportResponse
 }
 
+/** Successful points and per-date failures of a balance series. */
 export interface BalanceSeriesResult {
   points: BalanceSeriesPoint[]
   failures: { date: string; error: { code: string; message: string; details: unknown } }[]
 }
 
+/**
+ * Loads several balance sheets in one `/balance-series` request.
+ *
+ * The server builds every point from the same journal snapshot. A failing
+ * point does not abort the others: the result holds the successful points and
+ * the failures. `onPoint` is called for each successful point once the whole
+ * response has been received.
+ */
 export async function fetchBalanceSeries(
   dates: readonly string[],
   params: Omit<BalanceParams, 'as_of' | 'at'> = {},
   options: RequestOptions & {
-    concurrency?: number
     onPoint?: (point: BalanceSeriesPoint) => void
   } = {},
 ): Promise<BalanceSeriesResult> {

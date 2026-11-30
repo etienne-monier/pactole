@@ -4,13 +4,15 @@ import { useI18n } from 'vue-i18n'
 
 import { fetchRegister } from '@/api/client'
 import type { RegisterEntry, Valuation } from '@/api/types'
+import AmountText from '@/components/AmountText.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import LoadingBlock from '@/components/LoadingBlock.vue'
 import ValuationDetails from '@/components/ValuationDetails.vue'
+import { formatDate } from '@/i18n/format'
 
 const props = defineProps<{ modelValue: boolean; date: string | null; currency?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const entries = ref<RegisterEntry[]>([])
 const valuation = ref<Valuation | null>(null)
 const loading = ref(false)
@@ -39,16 +41,32 @@ watch(() => [props.modelValue, props.date] as const, async ([open, date]) => {
 <template>
   <VDialog :model-value="modelValue" max-width="900" @update:model-value="emit('update:modelValue', $event)">
     <VCard>
-      <VCardTitle>{{ t('dashboard.dayDetail') }} — {{ date }}</VCardTitle>
+      <VCardTitle>{{ t('dashboard.dayDetail') }} — {{ date ? formatDate(date, locale) : '' }}</VCardTitle>
       <VCardText>
         <LoadingBlock v-if="loading" />
         <ErrorAlert v-else-if="error" :error="error" />
         <template v-else>
           <ValuationDetails :valuation="valuation" />
-          <VTable v-if="entries.length > 0" density="compact">
-            <thead><tr><th>{{ t('common.payee') }}</th><th>{{ t('common.account') }}</th><th>{{ t('common.amount') }}</th><th>{{ t('common.balance') }}</th></tr></thead>
-            <tbody><tr v-for="(entry, index) in entries" :key="`${entry.account}-${index}`"><td>{{ entry.payee || entry.narration || '—' }}</td><td>{{ entry.account }}</td><td>{{ entry.amount?.number ?? '—' }} {{ entry.amount?.commodity ?? '' }}</td><td>{{ entry.balance.map((amount) => `${amount.number} ${amount.commodity}`).join(', ') }}</td></tr></tbody>
-          </VTable>
+          <div v-if="entries.length > 0" class="table-wrapper">
+            <VTable density="compact">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('common.payee') }}</th>
+                  <th scope="col">{{ t('common.account') }}</th>
+                  <th scope="col" class="text-right">{{ t('common.amount') }}</th>
+                  <th scope="col" class="text-right">{{ t('register.balanceHistory') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(entry, index) in entries" :key="`${entry.account}-${index}`">
+                  <td>{{ entry.payee || entry.narration || '—' }}</td>
+                  <td>{{ entry.account }}</td>
+                  <td class="text-right"><AmountText :amounts="entry.amount ? [entry.amount] : []" /></td>
+                  <td class="text-right"><AmountText :amounts="entry.balance" /></td>
+                </tr>
+              </tbody>
+            </VTable>
+          </div>
           <p v-else class="text-medium-emphasis">{{ t('dashboard.noActivity') }}</p>
         </template>
       </VCardText>
@@ -56,3 +74,9 @@ watch(() => [props.modelValue, props.date] as const, async ([open, date]) => {
     </VCard>
   </VDialog>
 </template>
+
+<style scoped>
+.table-wrapper {
+  overflow-x: auto;
+}
+</style>

@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import type { ComparisonReport, Report } from '@/api/types'
 import {
+  buildBarOption,
+  buildCashFlowOption,
+  buildLineOption,
+  cashFlowChartData,
   comparisonChartData,
   hasChartData,
   historyChartData,
+  netWorthChartData,
   rowsToChartData,
   sectionRows,
   topRows,
@@ -40,6 +45,35 @@ function report(overrides: Partial<Report> = {}): Report {
     ...overrides,
   }
 }
+
+describe('tooltips', () => {
+  const data = rowsToChartData([
+    { label: '<b>Shop</b>', amounts: [{ commodity: 'EUR', number: '12.50' }] },
+  ])
+  const options = { format: (value: string) => value }
+
+  it.each([
+    ['bar', buildBarOption],
+    ['line', buildLineOption],
+  ])('keeps %s tooltips inside the viewport and outside clipping cards', (_, build) => {
+    const tooltip = build(data, options).tooltip as Record<string, unknown>
+    expect(tooltip.confine).toBe(true)
+    expect(tooltip.appendTo).toBe('body')
+    expect(tooltip.className).toBe('pactole-chart-tooltip')
+    expect(tooltip.trigger).toBe('axis')
+  })
+
+  it('still formats exact amounts and escapes labels', () => {
+    const tooltip = buildBarOption(data, options).tooltip as {
+      formatter: (params: unknown) => string
+    }
+    const html = tooltip.formatter([
+      { axisValueLabel: '<b>Shop</b>', dataIndex: 0, seriesName: 'EUR', data: { value: 12.5, exact: '12.50', commodity: 'EUR' } },
+    ])
+    expect(html).toContain('&lt;b&gt;Shop&lt;/b&gt;')
+    expect(html).toContain('12.50')
+  })
+})
 
 describe('rowsToChartData', () => {
   it('creates one series per commodity without aggregating', () => {
@@ -155,5 +189,72 @@ describe('hasChartData', () => {
     expect(
       hasChartData({ categories: ['A'], series: [{ name: 'EUR', values: [0], exact: ['0'] }] }),
     ).toBe(true)
+  })
+})
+
+describe('cash flow charts', () => {
+  const months = [
+    {
+      month: '2026-01',
+      start: '2026-01-01',
+      end: '2026-01-31',
+      income: [{ commodity: 'EUR', number: '3000.50' }],
+      expenses: [{ commodity: 'EUR', number: '1200.25' }],
+      net: [{ commodity: 'EUR', number: '1800.25' }],
+      savings_rate: [{ commodity: 'EUR', number: '60' }],
+    },
+    {
+      month: '2026-02',
+      start: '2026-02-01',
+      end: '2026-02-28',
+      income: [],
+      expenses: [{ commodity: 'USD', number: '5' }],
+      net: [],
+      savings_rate: [],
+    },
+  ]
+  const labels = { income: 'Income', expenses: 'Expenses', net: 'Balance' }
+
+  it('builds one series per flow for the selected commodity, with exact values', () => {
+    const data = cashFlowChartData(months, 'EUR', labels, (month) => month)
+
+    expect(data.categories).toEqual(['2026-01', '2026-02'])
+    expect(data.series.map((series) => series.name)).toEqual(['Income', 'Expenses', 'Balance'])
+    expect(data.series[0]?.exact).toEqual(['3000.50', '0'])
+    expect(data.series[1]?.values).toEqual([1200.25, 0])
+  })
+
+  it('draws expenses below the axis while the tooltip keeps the exact amount', () => {
+    const data = cashFlowChartData(months, 'EUR', labels, (month) => month)
+    const option = buildCashFlowOption(data, { format: (value) => value })
+    const series = option.series as { data: { value: number; exact: string }[] }[]
+
+    expect(series[0]?.data[0]?.value).toBe(3000.5)
+    expect(series[1]?.data[0]?.value).toBe(-1200.25)
+    expect(series[1]?.data[0]?.exact).toBe('1200.25')
+    const tooltip = option.tooltip as { appendTo: string }
+    expect(tooltip.appendTo).toBe('body')
+  })
+
+  it('builds a one-series net-worth chart', () => {
+    const data = netWorthChartData(
+      [
+        { date: '2026-01-31', assets: [], liabilities: [], net_worth: [{ commodity: 'EUR', number: '10' }], change: null, valuation: null },
+        { date: '2026-02-28', assets: [], liabilities: [], net_worth: [{ commodity: 'EUR', number: '12.5' }], change: null, valuation: null },
+      ],
+      'EUR',
+      'Net worth',
+      (date) => date.slice(0, 7),
+    )
+    expect(data.series).toHaveLength(1)
+    expect(data.series[0]?.exact).toEqual(['10', '12.5'])
+    expect(data.categories).toEqual(['2026-01', '2026-02'])
+  })
+
+  it('lays horizontal bars out with the categories on the vertical axis', () => {
+    const data = rowsToChartData([{ label: 'A', amounts: [{ commodity: 'EUR', number: '1' }] }])
+    const option = buildBarOption(data, { format: (value) => value, horizontal: true })
+    expect((option.yAxis as { type: string }).type).toBe('category')
+    expect((option.xAxis as { type: string }).type).toBe('value')
   })
 })

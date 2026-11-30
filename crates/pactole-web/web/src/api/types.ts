@@ -151,6 +151,101 @@ export interface RegisterResponse {
   diagnostics: Diagnostic[]
 }
 
+/** Income, expenses, net result and savings rate of a span of time. */
+export interface FlowAmounts {
+  income: Amount[]
+  expenses: Amount[]
+  net: Amount[]
+  /** Savings rate per commodity, in percent, as an exact decimal string. */
+  savings_rate: Amount[]
+}
+
+/** Income and expenses of one calendar month. */
+export interface MonthFlow extends FlowAmounts {
+  /** `YYYY-MM`. */
+  month: string
+  start: string
+  end: string
+}
+
+/** Response of the cash-flow endpoint. */
+export interface CashFlowResponse {
+  data: {
+    months: MonthFlow[]
+    totals: FlowAmounts
+    valuation: Valuation | null
+  }
+  diagnostics: Diagnostic[]
+}
+
+/** One point of the net-worth series. */
+export interface NetWorthPoint {
+  date: string
+  assets: Amount[]
+  liabilities: Amount[]
+  net_worth: Amount[]
+  change: Amount[] | null
+  valuation: Valuation | null
+}
+
+/** Response of the net-worth endpoint. */
+export interface NetWorthResponse {
+  data: {
+    points: NetWorthPoint[]
+  }
+  diagnostics: Diagnostic[]
+}
+
+/** Report settings resolved from `pactole.toml`. */
+export interface Settings {
+  reporting_currency: string | null
+  classification: {
+    assets: string[]
+    liabilities: string[]
+    equity: string[]
+    income: string[]
+    expenses: string[]
+  }
+}
+
+/** Response of the settings endpoint. */
+export interface SettingsResponse {
+  data: Settings
+}
+
+/** One account opened in the journal. */
+export interface AccountDeclaration {
+  name: string
+  opened: string
+  closed: string | null
+}
+
+/** Response of the accounts endpoint. */
+export interface AccountsResponse {
+  data: {
+    accounts: AccountDeclaration[]
+  }
+  diagnostics: Diagnostic[]
+}
+
+/** Income, expenses and net result of one calendar day. */
+export interface DailyFlowDay {
+  date: string
+  income: Amount[]
+  expenses: Amount[]
+  net: Amount[]
+}
+
+/** Response of the daily-flow endpoint. */
+export interface DailyFlowResponse {
+  data: {
+    commodities: string[]
+    days: DailyFlowDay[]
+    valuation: Valuation | null
+  }
+  diagnostics: Diagnostic[]
+}
+
 /** Response of the diagnostics endpoint. */
 export interface DiagnosticsResponse {
   data: {
@@ -179,6 +274,31 @@ export interface IncomeParams {
   to?: string
   by?: 'account' | 'payee' | 'tag'
   depth?: string
+  convert_to?: string
+  at?: string
+  include_warnings?: boolean
+}
+
+/** Parameters of the cash-flow endpoint. */
+export interface CashFlowParams {
+  from?: string
+  to?: string
+  convert_to?: string
+  at?: string
+  include_warnings?: boolean
+}
+
+/** Parameters of the net-worth endpoint, besides its dates. */
+export interface NetWorthParams {
+  convert_to?: string
+  at?: string
+  include_warnings?: boolean
+}
+
+/** Parameters of the daily-flow endpoint. */
+export interface DailyFlowParams {
+  from?: string
+  to?: string
   convert_to?: string
   at?: string
   include_warnings?: boolean

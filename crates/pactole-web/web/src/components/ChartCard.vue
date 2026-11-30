@@ -29,11 +29,18 @@ const props = defineProps<{
     hint?: string
     option: EChartsOption | null
     data: ChartData | null
+    loading?: boolean
 }>()
 
 const { t, locale } = useI18n()
+const emit = defineEmits<{ select: [index: number] }>()
 const { amountsHidden } = usePrivacyMode()
 const mode = ref<'chart' | 'table'>('chart')
+
+function clicked(params: unknown): void {
+    const index = (params as { dataIndex?: unknown } | null)?.dataIndex
+    if (typeof index === 'number') emit('select', index)
+}
 
 const drawable = computed(() => hasChartData(props.data))
 const rows = computed(() => {
@@ -65,9 +72,10 @@ const rows = computed(() => {
             </template>
         </VCardItem>
         <VCardText>
-            <VAlert v-if="!drawable" type="info" variant="tonal">{{ t('charts.empty') }}</VAlert>
+            <VProgressLinear v-if="loading && !drawable" indeterminate color="primary" />
+            <VAlert v-else-if="!drawable" type="info" variant="tonal">{{ t('charts.empty') }}</VAlert>
             <VChart v-else-if="mode === 'chart'" :option="option ?? {}" autoresize class="chart"
-                :class="{ 'chart--hidden': amountsHidden }" />
+                :class="{ 'chart--hidden': amountsHidden }" @click="clicked" />
             <div v-else class="chart-table-wrapper">
                 <VTable density="compact">
                     <thead>

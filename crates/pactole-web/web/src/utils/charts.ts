@@ -1,6 +1,6 @@
 import type { EChartsOption } from 'echarts'
 
-import type { Amount, ComparisonReport, Report } from '@/api/types'
+import type { Amount, ComparisonReport, MonthFlow, NetWorthPoint, Report } from '@/api/types'
 import { chartNumber } from '@/i18n/format'
 
 /** One chart series. `exact` keeps the decimal strings used in tooltips. */
@@ -33,6 +33,8 @@ export interface HistoryPoint {
 /** Formatting options shared by the chart builders. */
 export interface ChartOptions {
   format: (value: string, commodity?: string) => string
+  /** Draws bar charts horizontally, categories on the vertical axis. */
+  horizontal?: boolean
 }
 
 function amountFor(amounts: readonly Amount[], commodity: string): Amount | undefined {
@@ -232,7 +234,17 @@ export function hasChartData(data: ChartData | null): boolean {
   )
 }
 
-function escapeHtml(value: string): string {
+/** Tooltip settings shared by every chart: confined to the chart, rendered outside clipping cards. */
+export function chartTooltipBase() {
+  return {
+    confine: true,
+    appendTo: 'body',
+    className: 'pactole-chart-tooltip',
+  } as const
+}
+
+/** Escapes text interpolated into ECharts HTML tooltips. */
+export function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -298,6 +310,8 @@ function legend(data: ChartData) {
 
 /** Builds a bar chart option. Tooltips and axes keep exact decimal strings. */
 export function buildBarOption(data: ChartData, options: ChartOptions): EChartsOption {
+  const categories = categoryAxis(data)
+  const values = valueAxis(data, options)
   return {
     aria: { enabled: true },
     animation: false,
@@ -310,12 +324,17 @@ export function buildBarOption(data: ChartData, options: ChartOptions): EChartsO
     },
     legend: legend(data),
     tooltip: {
+      ...chartTooltipBase(),
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
       formatter: tooltipFormatter(options, data.tooltipCategories),
     },
-    xAxis: categoryAxis(data),
-    yAxis: valueAxis(data, options),
+    // A horizontal chart lists long labels (accounts, payees) without
+    // rotating them, the first row at the top.
+    xAxis: options.horizontal ? values : categories,
+    yAxis: options.horizontal
+      ? { ...categories, inverse: true, axisLabel: { ...categories.axisLabel, rotate: 0 } }
+      : values,
     series: data.series.map((series) => ({
       name: series.name,
       type: 'bar' as const,
@@ -343,6 +362,7 @@ export function buildLineOption(data: ChartData, options: ChartOptions): ECharts
     },
     legend: legend(data),
     tooltip: {
+      ...chartTooltipBase(),
       trigger: 'axis',
       formatter: tooltipFormatter(options, data.tooltipCategories),
     },
@@ -360,5 +380,133 @@ export function buildLineOption(data: ChartData, options: ChartOptions): ECharts
         commodity: series.commodity,
       })),
     })),
+  }
+}
+
+/** Returns the exact amount of one commodity, if present. */
+export function amountNumber(amounts: readonly Amount[] | null | undefined, commodity: string): string | undefined {
+  return amounts?.find((amount) => amount.commodity === commodity)?.number
+}
+
+/** Colors of the cash-flow series, shared by the dashboard and the reports. */
+export const FLOW_COLORS = {
+  income: '#2e7d32',
+  expenses: '#c62828',
+  net: '#3d5afe',
+} as const
+
+/** Labels of the three cash-flow series. */
+export interface CashFlowLabels {
+  income: string
+  expenses: string
+  net: string
+}
+
+/**
+ * Builds the cash-flow series of one commodity: income, expenses (both
+ * positive) and net result per month. Months without a value are drawn as
+ * zero; their exact value stays empty.
+ */
+export function cashFlowChartData(
+  months: readonly MonthFlow[],
+  commodity: string,
+  labels: CashFlowLabels,
+  monthLabel: (month: string) => string,
+  tooltipMonthLabel: (month: string) => string = monthLabel,
+): ChartData {
+  const keys = ['income', 'expenses', 'net'] as const
+  return {
+    categories: months.map((month) => monthLabel(month.month)),
+    tooltipCategories: months.map((month) => tooltipMonthLabel(month.month)),
+    series: keys.map((key) => ({
+      name: labels[key],
+      commodity,
+      values: months.map((month) => chartNumber(amountNumber(month[key], commodity) ?? '0')),
+      exact: months.map((month) => amountNumber(month[key], commodity) ?? '0'),
+    })),
+  }
+}
+
+/**
+ * Builds the cash-flow chart: income bars above the axis, expense bars below
+ * it, and the net result as a line. Expenses are negated for the geometry
+ * only; tooltips keep their exact, positive amounts.
+ */
+export function buildCashFlowOption(data: ChartData, options: ChartOptions): EChartsOption {
+  const [income, expenses, net] = data.series
+  const point = (series: ChartSeries | undefined, sign: 1 | -1) =>
+    (series?.values ?? []).map((value, index) => ({
+      value: value === null ? null : sign * value,
+      exact: series?.exact[index] ?? '',
+      commodity: series?.commodity,
+    }))
+  return {
+    aria: { enabled: true },
+    animation: false,
+    color: [FLOW_COLORS.income, FLOW_COLORS.expenses, FLOW_COLORS.net],
+    grid: { left: 8, right: 16, top: 48, bottom: 8, containLabel: true },
+    legend: legend(data),
+    tooltip: {
+      ...chartTooltipBase(),
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: tooltipFormatter(options, data.tooltipCategories),
+    },
+    xAxis: categoryAxis(data),
+    // Expenses are drawn below the axis but remain positive amounts.
+    yAxis: {
+      type: 'value',
+      axisLabel: {
+        formatter: (value: number) => options.format(String(Math.abs(value)), income?.commodity),
+      },
+    },
+    series: [
+      { name: income?.name, type: 'bar', stack: 'flow', barMaxWidth: 32, data: point(income, 1) },
+      { name: expenses?.name, type: 'bar', stack: 'flow', barMaxWidth: 32, data: point(expenses, -1) },
+      { name: net?.name, type: 'line', symbolSize: 6, data: point(net, 1) },
+    ],
+  }
+}
+
+/** Builds the net-worth series of one commodity, one point per date. */
+export function netWorthChartData(
+  points: readonly NetWorthPoint[],
+  commodity: string,
+  name: string,
+  dateLabel: (date: string) => string,
+  tooltipDateLabel: (date: string) => string = dateLabel,
+): ChartData {
+  return {
+    categories: points.map((point) => dateLabel(point.date)),
+    tooltipCategories: points.map((point) => tooltipDateLabel(point.date)),
+    series: [
+      {
+        name,
+        commodity,
+        values: points.map((point) => chartNumber(amountNumber(point.net_worth, commodity) ?? '0')),
+        exact: points.map((point) => amountNumber(point.net_worth, commodity) ?? '0'),
+      },
+    ],
+  }
+}
+
+/** Builds a minimal line, without axes nor tooltip, for a key figure. */
+export function buildSparklineOption(values: readonly (number | null)[], color: string): EChartsOption {
+  return {
+    animation: false,
+    grid: { left: 2, right: 2, top: 4, bottom: 4 },
+    xAxis: { type: 'category', show: false, boundaryGap: false, data: values.map((_, index) => index) },
+    yAxis: { type: 'value', show: false, scale: true },
+    tooltip: { show: false },
+    series: [
+      {
+        type: 'line',
+        data: [...values],
+        showSymbol: false,
+        smooth: true,
+        lineStyle: { width: 2, color },
+        areaStyle: { color, opacity: 0.12 },
+      },
+    ],
   }
 }

@@ -4,7 +4,12 @@ import {
   ApiError,
   buildUrl,
   clearApiCache,
+  fetchAccounts,
   fetchBalance,
+  fetchCashFlow,
+  fetchDailyFlow,
+  fetchNetWorth,
+  fetchSettings,
   isAbortError,
   toApiError,
 } from '@/api/client'
@@ -91,6 +96,57 @@ describe('getJson', () => {
 
     await fetchBalance({}).catch(() => undefined)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('requests the cash-flow, net-worth and settings endpoints', async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ data: {}, diagnostics: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await fetchCashFlow({ from: '2026-01-01', to: '2026-03-31', convert_to: 'EUR' })
+    await fetchNetWorth(['2026-01-31', '2026-02-28'], { convert_to: 'EUR' })
+    await fetchSettings()
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      '/api/v1/cash-flow?from=2026-01-01&to=2026-03-31&convert_to=EUR',
+      '/api/v1/net-worth?convert_to=EUR&dates=2026-01-31%2C2026-02-28',
+      '/api/v1/settings',
+    ])
+  })
+
+  it('requests the accounts endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { accounts: [] }, diagnostics: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await fetchAccounts()
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/accounts')
+  })
+
+  it('requests the daily-flow endpoint with its period and valuation', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { commodities: [], days: [], valuation: null }, diagnostics: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await fetchDailyFlow({ from: '2026-01-01', to: '2026-03-31', convert_to: 'EUR' })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/api/v1/daily-flow?from=2026-01-01&to=2026-03-31&convert_to=EUR',
+    )
   })
 
   it('rethrows an abort raised while reading the body', async () => {

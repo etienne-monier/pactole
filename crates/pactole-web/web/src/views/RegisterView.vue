@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { fetchBalance, fetchRegister } from '@/api/client'
+import { fetchAccounts, fetchRegister } from '@/api/client'
 import type { RegisterParams } from '@/api/types'
 import AmountText from '@/components/AmountText.vue'
 import ChartCard from '@/components/ChartCard.vue'
@@ -18,7 +18,7 @@ import { useFilters } from '@/composables/useFilters'
 import { useRefresh } from '@/composables/useRefresh'
 import { formatDate, formatDecimal } from '@/i18n/format'
 import { buildLineOption, rowsToChartData } from '@/utils/charts'
-import { todayIso } from '@/utils/dates'
+import { accountSuggestions } from '@/utils/accounts'
 import { isTrue, optional } from '@/utils/params'
 
 const { t, locale } = useI18n()
@@ -84,22 +84,18 @@ const params = computed<RegisterParams>(() => {
 const { data, error, loading, run } = useAsync((signal) =>
     fetchRegister(params.value, { signal }),
 )
-const accountSuggestions = useAsync((signal) => fetchBalance({ as_of: todayIso() }, { signal }))
+const accountSuggestionsRequest = useAsync((signal) => fetchAccounts({ signal }))
 
 watch([params, refreshKey], () => void run(), { immediate: true })
-watch(refreshKey, () => void accountSuggestions.run(), { immediate: true })
+watch(refreshKey, () => void accountSuggestionsRequest.run(), { immediate: true })
 
 const entries = computed(() => data.value?.data.entries ?? [])
 const diagnostics = computed(() => data.value?.diagnostics ?? [])
 const valuation = computed(() => data.value?.data.valuation ?? null)
 const accountFilter = computed(() => optional(applied.value.account) ?? '')
-const accountOptions = computed(() => {
-    const labels = new Set<string>()
-    for (const section of accountSuggestions.data.value?.data.sections ?? []) {
-        for (const line of section.lines) labels.add(line.label)
-    }
-    return [...labels].sort()
-})
+const accountOptions = computed(() =>
+    accountSuggestions(accountSuggestionsRequest.data.value?.data.accounts ?? []),
+)
 const accountError = computed(() =>
     filters.account && accountOptions.value.length > 0 && !accountOptions.value.includes(filters.account)
         ? t('register.unknownAccount')

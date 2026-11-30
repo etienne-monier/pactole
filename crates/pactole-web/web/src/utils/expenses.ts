@@ -1,5 +1,12 @@
-import type { ExpensesParams } from '@/api/types'
+import type { ExpensesParams, Report } from '@/api/types'
+import { type ChartRow, mainSectionRows, topRows } from '@/utils/charts'
 import { isTrue, optional } from '@/utils/params'
+
+/** Account depth the expense charts use when the table shows every level. */
+export const EXPENSE_CHART_DEPTH = '2'
+
+/** Number of bars kept by the non-chronological expense charts. */
+const EXPENSE_CHART_LIMIT = 15
 
 /** Grouping accepted by the expense report. */
 export type ExpensesGrouping = 'account' | 'payee' | 'tag' | 'month'
@@ -92,6 +99,36 @@ export function expensesParams(values: Record<string, string>): ExpensesParams {
     result.include_warnings = true
   }
   return result
+}
+
+/**
+ * Returns the request the expense charts need, or `null` when the table's
+ * response can be charted as is.
+ *
+ * Without a depth, the account grouping returns one cumulative line per
+ * account level, so charting it would count the same amounts several times.
+ * The charts then use a separate request at a fixed depth, whose lines never
+ * overlap; the table keeps every level.
+ */
+export function expenseChartParams(params: ExpensesParams): ExpensesParams | null {
+  if (params.by !== undefined || params.depth !== undefined) {
+    return null
+  }
+  return { ...params, depth: EXPENSE_CHART_DEPTH }
+}
+
+/**
+ * Selects the expense rows to chart: every month in chronological order for
+ * the monthly grouping, the largest rows otherwise.
+ */
+export function expenseChartRows(report: Report, grouping: ExpensesGrouping): ChartRow[] {
+  const rows = mainSectionRows(report)
+  return grouping === 'month' ? rows : topRows(rows, EXPENSE_CHART_LIMIT)
+}
+
+/** Returns whether `YYYY-MM` labels span several years, so they need the year. */
+export function monthsSpanYears(months: readonly string[]): boolean {
+  return new Set(months.map((month) => month.slice(0, 4))).size > 1
 }
 
 /**

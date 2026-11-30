@@ -39,6 +39,13 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
+/* Chart tooltips are appended to <body>, so they cannot be styled by scoped CSS. */
+.pactole-chart-tooltip {
+  max-width: min(320px, calc(100vw - 24px));
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
   .app-container {
     padding: 12px 12px 32px;

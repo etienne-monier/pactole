@@ -1,11 +1,84 @@
 import { describe, expect, it } from 'vitest'
 
+import type { Report } from '@/api/types'
 import {
+  expenseChartParams,
+  expenseChartRows,
   expensesGrouping,
   expensesParams,
+  monthsSpanYears,
   normalizeExpensesFilters,
   resolveExpensesComparison,
 } from '@/utils/expenses'
+
+function flatReport(labels: [string, string][]): Report {
+  return {
+    title: 'Expenses',
+    scope: { kind: 'period', start: '2025-11-01', end: '2026-02-28' },
+    sections: [
+      {
+        title: null,
+        lines: labels.map(([label, number]) => ({
+          label,
+          depth: 0,
+          amounts: [{ commodity: 'EUR', number }],
+        })),
+        subtotal: [],
+      },
+    ],
+    totals: [],
+    total_label: 'Total',
+    valuation: null,
+  }
+}
+
+describe('expenseChartParams', () => {
+  it('requests a fixed depth when the account grouping shows every level', () => {
+    expect(expenseChartParams({ from: '2026-01-01', compare: 'previous' })).toEqual({
+      from: '2026-01-01',
+      compare: 'previous',
+      depth: '2',
+    })
+    expect(expenseChartParams(expensesParams({}))).toMatchObject({ depth: '2' })
+  })
+
+  it('reuses the table response otherwise', () => {
+    expect(expenseChartParams({ depth: '3' })).toBeNull()
+    expect(expenseChartParams({ by: 'payee' })).toBeNull()
+    expect(expenseChartParams({ by: 'month' })).toBeNull()
+  })
+})
+
+describe('expenseChartRows', () => {
+  it('keeps every month in chronological order', () => {
+    const report = flatReport([
+      ['2025-12', '10'],
+      ['2026-01', '300'],
+      ['2026-02', '20'],
+    ])
+    expect(expenseChartRows(report, 'month').map((row) => row.label)).toEqual([
+      '2025-12',
+      '2026-01',
+      '2026-02',
+    ])
+  })
+
+  it('keeps the largest rows for the other groupings', () => {
+    const report = flatReport(
+      Array.from({ length: 20 }, (_, index) => [`Payee ${index}`, String(index)] as [string, string]),
+    )
+    const rows = expenseChartRows(report, 'payee')
+    expect(rows).toHaveLength(15)
+    expect(rows[0]?.label).toBe('Payee 19')
+  })
+})
+
+describe('monthsSpanYears', () => {
+  it('detects periods spanning several years', () => {
+    expect(monthsSpanYears(['2026-01', '2026-02'])).toBe(false)
+    expect(monthsSpanYears(['2025-12', '2026-01'])).toBe(true)
+  })
+})
 
 describe('expensesGrouping', () => {
   it('defaults to the account grouping', () => {

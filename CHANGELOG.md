@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Household dashboard:** the web dashboard now shows, in one reference
+  currency, key figures with sparklines (net worth and its monthly change,
+  income, expenses, savings and savings rate) for the current or previous
+  month, a twelve-month cash-flow chart linking to the month's expenses, net
+  worth over time, spending by category and top payees, asset account
+  balances, recent movements and a collapsed daily spending calendar. The
+  browser no longer adds amounts itself.
+
+- **Cash-flow, net-worth and settings endpoints:** `GET /api/v1/cash-flow`
+  returns the income, expenses, balance and savings rate of every month of a
+  period; `GET /api/v1/net-worth` returns assets, liabilities, net worth and
+  its change at several dates; `GET /api/v1/settings` returns the reference
+  currency and the account roots of `pactole.toml`.
+
+- **Reference currency:** `[reports] currency` sets the commodity the web
+  dashboard values its summaries in. It is checked against the journal
+  declarations and offered by the LSP configuration completion.
+
+- **Accounts endpoint:** `GET /api/v1/accounts` lists every account opened in
+  the journal with its opening and closing dates. The web register uses it to
+  suggest every declared account and its parents.
+
+- **Daily activity endpoint and dashboard:** `GET /api/v1/daily-flow` returns
+  the exact daily income, expenses and net result of a period, optionally
+  valued in one commodity. The web dashboard uses it for a twelve-month
+  monthly result chart, a daily activity calendar, the top earning and
+  spending days and clickable day details, next to the top spending areas.
+
 - **Register link and reference filters:** `pactole register` and the web
   register endpoint can now filter transactions by exact `^link` or external
   `(reference)`. Register text and JSON results expose the transaction links
@@ -170,6 +198,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cost-basis tracking remain out of scope.
 
 ### Fixed
+
+- **Web expense charts:** without a depth, the account chart no longer draws
+  each parent account next to its sub-accounts (which counted the same
+  amounts several times); the charts use accounts at level 2 while the table
+  keeps every level. The monthly chart keeps the calendar order and shows the
+  year when the period spans several years, the chart subtitle follows the
+  applied grouping, and the period comparison is drawn as grouped bars.
+
+- **Web register account filter:** income and expense accounts, accounts with
+  a zero balance and closed accounts can be selected again.
+
+- **Web chart tooltips:** tooltips are no longer clipped by their card. They
+  stay positioned within the chart, are rendered outside the card and wrap
+  long labels on narrow screens.
 
 - **CLI broken-pipe handling:** commands that write reports to stdout now exit
   cleanly when a downstream command closes the pipe, instead of panicking with

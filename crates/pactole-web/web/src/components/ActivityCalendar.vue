@@ -5,25 +5,52 @@ import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { computed } from 'vue'
 import VChart from 'vue-echarts'
+import { useI18n } from 'vue-i18n'
 
-import { calendarPoints } from '@/utils/daily'
 import type { DailyFlowDay } from '@/api/types'
+import { usePrivacyMode } from '@/composables/usePrivacyMode'
+import { formatDate, formatDecimal } from '@/i18n/format'
+import { chartTooltipBase, escapeHtml } from '@/utils/charts'
+import { calendarPoints, intensityThresholds } from '@/utils/daily'
 
 use([CalendarComponent, TooltipComponent, VisualMapComponent, HeatmapChart, CanvasRenderer])
 
 const props = defineProps<{ days: DailyFlowDay[]; commodity: string; from: string; to: string }>()
 const emit = defineEmits<{ select: [date: string] }>()
 
-const points = computed(() => calendarPoints(props.days, props.commodity, props.from, props.to))
+const { locale } = useI18n()
+const { amountsHidden } = usePrivacyMode()
+
+const points = computed(() => calendarPoints(props.days, 'expenses', props.commodity, props.from, props.to))
 const exact = computed(() => new Map(points.value))
-const scale = computed(() => Math.max(1, ...points.value.map(([, value]) => Math.abs(Number(value)))))
+const INTENSITY_COLORS = ['#ffe0b2', '#ffb74d', '#f57c00', '#bf360c']
+
+// Days without expenses stay neutral; the others are split by quartile.
+const pieces = computed(() => {
+  const thresholds = intensityThresholds(points.value.map(([, value]) => Number(value)))
+  const bounds = [0, ...thresholds]
+  return [
+    { value: 0, color: '#eeeeee' },
+    ...bounds.map((lower, index) => {
+      const upper = bounds[index + 1]
+      const color = INTENSITY_COLORS[Math.min(index, INTENSITY_COLORS.length - 1)]
+      return upper === undefined ? { gt: lower, color } : { gt: lower, lte: upper, color }
+    }),
+  ]
+})
+
+function tooltip(params: unknown): string {
+  const data = (params as { data?: unknown }).data
+  const date = Array.isArray(data) && typeof data[0] === 'string' ? data[0] : ''
+  const amount = formatDecimal(exact.value.get(date) ?? '0', locale.value, props.commodity)
+  return `${escapeHtml(formatDate(date, locale.value))}<br/>${escapeHtml(`${amount} ${props.commodity}`)}`
+}
+
 const option = computed(() => ({
   animation: false,
-  tooltip: {
-    formatter: (params: { data: [string, string] }) => `${params.data[0]}: ${exact.value.get(params.data[0]) ?? '0'} ${props.commodity}`,
-  },
-  visualMap: { min: -scale.value, max: scale.value, calculable: true, orient: 'horizontal', left: 'center', bottom: 0, inRange: { color: ['#c62828', '#eeeeee', '#2e7d32'] } },
-  calendar: { range: [props.from, props.to], cellSize: ['auto', 18], left: 40, right: 20, top: 20, bottom: 40, splitLine: { show: true }, itemStyle: { borderWidth: 1, borderColor: '#fff' } },
+  tooltip: { ...chartTooltipBase(), formatter: tooltip },
+  visualMap: { type: 'piecewise', pieces: pieces.value, show: false },
+  calendar: { range: [props.from, props.to], cellSize: ['auto', 18], left: 40, right: 20, top: 20, bottom: 8, splitLine: { show: true }, itemStyle: { borderWidth: 1, borderColor: '#fff' } },
   series: [{ type: 'heatmap', coordinateSystem: 'calendar', calendarIndex: 0, data: points.value.map(([date, value]) => [date, Number(value)]) }],
 }))
 
@@ -36,9 +63,23 @@ function clicked(params: unknown): void {
 </script>
 
 <template>
-  <VChart :option="option" autoresize class="activity-calendar" @click="clicked" />
+  <VChart
+    :option="option"
+    autoresize
+    class="activity-calendar"
+    :class="{ 'activity-calendar--hidden': amountsHidden }"
+    @click="clicked"
+  />
 </template>
 
 <style scoped>
-.activity-calendar { height: 300px; }
+.activity-calendar { height: 200px; }
+.activity-calendar--hidden {
+  filter: blur(8px);
+  user-select: none;
+}
+.activity-calendar--hidden:hover,
+.activity-calendar--hidden:focus-within {
+  filter: none;
+}
 </style>
