@@ -31,10 +31,13 @@ pub use diagnostics::{
 };
 pub use errors::{ApplicationError, BackendError, BackendOperation, InvalidQuery, WriteError};
 pub use queries::{
-    BalanceQuery, ComparisonRequest, DiagnosticsQuery, ExpensesQuery, IncomeQuery, RegisterQuery,
-    ValuationRequest,
+    BalanceQuery, CashFlowQuery, ComparisonRequest, DailyFlowQuery, DiagnosticsQuery,
+    ExpensesQuery, IncomeQuery, NetWorthQuery, RegisterQuery, ValuationRequest,
 };
-pub use results::{BalanceResult, DiagnosticsResult, ExpensesResult, IncomeResult, RegisterResult};
+pub use results::{
+    AccountsResult, BalanceResult, CashFlowResult, DailyFlowResult, DiagnosticsResult,
+    ExpensesResult, IncomeResult, NetWorthPoint, NetWorthResult, RegisterResult,
+};
 pub use service::Application;
 pub use service::WritableApplication;
 pub use writer::{

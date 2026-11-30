@@ -23,7 +23,7 @@ fixtures/journal/
 ├── commodities.pactole     # the currencies the journal uses
 ├── accounts.pactole        # every account, with a description
 ├── payees.pactole          # every payee the transactions use
-├── pactole.toml            # balance-sheet classification for French roots
+├── pactole.toml            # French roots classification and dashboard currency
 └── 2026/
     ├── checking.pactole    # current account, January to March
     ├── savings.pactole     # savings account: transfers and interest

@@ -95,6 +95,8 @@ pub(crate) struct RawReports {
     pub(crate) expenses: Option<Vec<String>>,
     /// Accounts shown in the uncategorized expense section.
     pub(crate) uncategorized: Option<Vec<String>>,
+    /// Reference commodity of the summaries.
+    pub(crate) currency: Option<String>,
 }
 
 /// The `[import]` section, unmerged.
@@ -267,6 +269,9 @@ impl RawFile {
             }
             if let Some(uncategorized) = reports.uncategorized {
                 target.uncategorized = Some(uncategorized);
+            }
+            if let Some(currency) = reports.currency {
+                target.currency = Some(currency);
             }
         }
 

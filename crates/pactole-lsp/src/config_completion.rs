@@ -231,6 +231,7 @@ fn section_keys(section: &str) -> Vec<&'static str> {
             "income",
             "expenses",
             "uncategorized",
+            "currency",
         ],
         "import" => vec![
             "bank_account",
@@ -287,7 +288,9 @@ fn value_candidates(section: &str, key: &str, index: &SymbolIndex) -> Vec<String
         ("import.rules", "direction") => {
             ["debit", "credit"].into_iter().map(String::from).collect()
         }
-        ("import", "currency") => index.commodities.iter().cloned().collect(),
+        ("import", "currency") | ("reports", "currency") => {
+            index.commodities.iter().cloned().collect()
+        }
         ("import", "bank_account")
         | ("import", "default_counter_account")
         | ("import.rules", "counter_account")

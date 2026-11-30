@@ -587,6 +587,32 @@ fn references_record_names_key_paths_and_their_origins() {
 }
 
 #[test]
+fn report_currency_merges_and_is_a_commodity_reference() {
+    use pactole_config::ConfigReferenceKind;
+
+    let global = Source {
+        path: Path::new("global.toml"),
+        contents: "[reports]\ncurrency = \"USD\"\nassets = [\"Actifs\"]\n",
+    };
+    let project = Source {
+        path: Path::new("project.toml"),
+        contents: "[reports]\ncurrency = \"EUR\"\n",
+    };
+
+    let config = Config::resolve(&[global, project], &Overrides::default()).unwrap();
+
+    assert_eq!(config.reports.currency.as_deref(), Some("EUR"));
+    let references = config.references();
+    let currency = references
+        .iter()
+        .find(|reference| reference.key_path.to_string() == "reports.currency")
+        .expect("reports.currency must be a journal reference");
+    assert_eq!(currency.kind, ConfigReferenceKind::Commodity);
+    assert_eq!(currency.name, "EUR");
+    assert_eq!(currency.origin, Path::new("project.toml"));
+}
+
+#[test]
 fn a_higher_layer_replaces_the_origin_of_a_redefined_list() {
     let global = Source {
         path: Path::new("global.toml"),

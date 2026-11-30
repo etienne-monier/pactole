@@ -201,6 +201,9 @@ impl Origins {
                     self.reports.insert(key, path.clone());
                 }
             }
+            if reports.currency.is_some() {
+                self.reports.insert("reports.currency", path.clone());
+            }
         }
     }
 
@@ -360,6 +363,16 @@ pub(crate) fn collect(config: &Config, origins: &Origins) -> Vec<ConfigReference
                 origins.report(&format!("reports.{key_name}")),
             );
         }
+    }
+
+    if let Some(currency) = &config.reports.currency {
+        push(
+            &mut references,
+            key(&["reports", "currency"]),
+            ConfigReferenceKind::Commodity,
+            currency,
+            origins.report("reports.currency"),
+        );
     }
 
     references

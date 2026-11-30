@@ -537,6 +537,9 @@ backend or adding accounting logic to the UI.*
 - [ ] Add file watching or server-sent events after measuring the MVP reload
   behaviour.
 - [x] Add charts over time and period comparison.
+- [ ] Show each spending category against its average over the last twelve
+  months on the dashboard. It needs a core calculation over calendar months:
+  the comparison report requires two periods of the same length.
 - [ ] Add the budget view once Phase 6 exists.
 - [x] Ship the front-end as embedded static assets, without requiring Node.js
   at runtime.

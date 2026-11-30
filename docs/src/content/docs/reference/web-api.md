@@ -38,16 +38,83 @@ warning because the ledger is then exposed without authentication.
 | Endpoint | Application use case | Purpose |
 |---|---|---|
 | `GET /api/v1/capabilities` | backend capabilities | Discover supported operations |
+| `GET /api/v1/settings` | resolved `[reports]` configuration | Reference currency and account roots |
+| `GET /api/v1/accounts` | `Application::accounts` | Accounts opened in the journal |
 | `GET /api/v1/balance` | `BalanceQuery` | Balance sheet at a reference date |
+| `GET /api/v1/net-worth` | `NetWorthQuery` | Assets, liabilities and net worth at several dates |
 | `GET /api/v1/income` | `IncomeQuery` | Income and expenses over a period |
+| `GET /api/v1/cash-flow` | `CashFlowQuery` | Income, expenses and balance per month |
 | `GET /api/v1/daily-flow` | `DailyFlowQuery` | Daily income, expenses and net result |
 | `GET /api/v1/expenses` | `ExpensesQuery` | Spending breakdown and comparisons |
 | `GET /api/v1/register` | `RegisterQuery` | Filtered postings with running balances |
 | `GET /api/v1/diagnostics` | `DiagnosticsQuery` | Current project diagnostics |
 
-The dashboard is a UI composition of these endpoints. It displays
-the current balance and month-to-date income and expenses without introducing
-a second dashboard-specific accounting calculation.
+The dashboard is a UI composition of these endpoints. Every sum, difference,
+change and savings rate it displays is computed by the server in exact decimals;
+the interface only converts values to numbers to draw charts.
+
+### `GET /api/v1/settings`
+
+Returns the report settings resolved from `pactole.toml`. It takes no
+parameter.
+
+```json
+{
+  "data": {
+    "reporting_currency": "EUR",
+    "classification": {
+      "assets": ["Actifs"],
+      "liabilities": ["Liabilities"],
+      "equity": ["Capitaux"],
+      "income": ["Revenus"],
+      "expenses": ["Depenses", "Impots"]
+    }
+  }
+}
+```
+
+`reporting_currency` is `null` when `[reports] currency` is not configured. A
+root list that is not configured keeps its default English root.
+
+### `GET /api/v1/cash-flow`
+
+Builds the income, expenses and balance of every calendar month of a period,
+including months without activity. The first and last months are bounded by
+the period. Only postings classified as income or expenses count.
+
+| Parameter | Type | Meaning |
+|---|---|---|
+| `from` | date | Inclusive period start; defaults to January 1 of `to`'s year |
+| `to` | date | Inclusive period end; defaults to today |
+| `convert_to` | commodity | Optional valuation commodity |
+| `at` | date | Valuation date for every month; defaults to `to` |
+| `include_warnings` | boolean | Include warnings; defaults to `false` |
+
+`data.months` holds, for each month, its `month` (`YYYY-MM`), `start`, `end`,
+and the `income`, `expenses`, `net` and `savings_rate` amount arrays.
+`data.totals` has the same four arrays for the whole period. Income and
+expenses are positive. `savings_rate` is `net / income × 100` per commodity,
+rounded to one decimal place, and is omitted for a commodity without positive
+income. `data.valuation` describes the conversion when `convert_to` is used.
+
+### `GET /api/v1/net-worth`
+
+Builds assets, liabilities and net worth (assets minus liabilities) at each of
+the requested dates.
+
+| Parameter | Type | Meaning |
+|---|---|---|
+| `dates` | comma-separated dates | Required, sorted and unique, at most 366 |
+| `convert_to` | commodity | Optional valuation commodity |
+| `at` | date | Valuation date for every point; each point uses its own date by default. Requires `convert_to` |
+| `include_warnings` | boolean | Include warnings; defaults to `false` |
+
+`data.points` holds, for each date, the `assets`, `liabilities` (positive) and
+`net_worth` amount arrays, the `change` of the net worth since the previous
+point (`null` for the first one) and the point's `valuation`. With a
+valuation, the change is computed from the valued amounts. The net worth does
+not depend on the equity section, so it stays correct when some account roots
+are unclassified.
 
 ### `GET /api/v1/daily-flow`
 
@@ -55,12 +122,21 @@ Builds daily income and expense activity for an inclusive period. Only
 postings classified as `Income` or `Expenses` are included, so transfers
 between balance-sheet accounts do not appear as income or expenses.
 
+| Parameter | Type | Meaning |
+|---|---|---|
+| `from` | date | Inclusive period start; defaults to January 1 of `to`'s year |
+| `to` | date | Inclusive period end; defaults to today |
+| `convert_to` | commodity | Optional valuation commodity |
+| `at` | date | Valuation date; defaults to `to` when conversion is requested |
+| `include_warnings` | boolean | Include warnings; defaults to `false` |
+
 ```text
 /api/v1/daily-flow?from=2026-01-01&to=2026-12-31&convert_to=EUR
 ```
 
 The response contains `data.commodities` and `data.days`, with `date`, `income`,
-`expenses` and `net` arrays. Every amount is an exact decimal string and
+`expenses` and `net` arrays. Only days with at least one transaction are
+listed, in chronological order. Every amount is an exact decimal string and
 amounts in different commodities are never combined. When `convert_to` is used, `data.valuation`
 describes the prices used and any conversions that were unavailable.
 
@@ -120,6 +196,28 @@ writable or supports budgets. The local filesystem backend is read-only for the
 MVP.
 
 ## Report endpoints
+
+### `GET /api/v1/accounts`
+
+Lists every account opened in the journal, sorted by name, with the date of
+its `open` directive and, for a closed account, the date of its `close`
+directive. Income and expense accounts, accounts with a zero balance and
+closed accounts are all included.
+
+| Parameter | Type | Meaning |
+|---|---|---|
+| `include_warnings` | boolean | Include warnings; defaults to `false` |
+
+```json
+{
+  "data": {
+    "accounts": [
+      { "name": "Assets:Checking", "opened": "2026-01-01", "closed": null }
+    ]
+  },
+  "diagnostics": []
+}
+```
 
 ### `GET /api/v1/balance`
 

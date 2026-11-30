@@ -12,8 +12,8 @@ use pactole_core::{
     AccountBalances, AccountClassification, AccountGrouping, AccountName, Amount, Amounts,
     Commodity, CommodityName, Entry, Journal, Metadata, Open, Period, Posting, ReferenceDate,
     Report, ReportFormat, ReportLine, ReportScope, Transaction, TransactionCost,
-    TransactionCostAnnotation, TransactionStatus, ValidationError, balance_sheet, validate_journal,
-    validate_journal_all,
+    TransactionCostAnnotation, TransactionStatus, ValidationError, balance_sheet, monthly_flow,
+    validate_journal, validate_journal_all,
 };
 use proptest::prelude::*;
 use rust_decimal::Decimal;
@@ -714,5 +714,92 @@ proptest! {
                 }
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Cash-flow properties
+// ---------------------------------------------------------------------------
+
+/// Income and expense accounts, each balanced against a bank account.
+const FLOW_ACCOUNTS: [&str; 3] = ["Income:Salary", "Expenses:Food", "Expenses:Rent"];
+
+/// A `(day offset, account, commodity, amount)` movement over two years.
+fn flow_movement() -> impl Strategy<Value = (i64, usize, usize, Decimal)> {
+    (
+        0i64..730,
+        0..FLOW_ACCOUNTS.len(),
+        0..COMMODITIES.len(),
+        decimal(),
+    )
+}
+
+fn flow_journal(movements: &[(i64, usize, usize, Decimal)]) -> Journal {
+    let bank = AccountName::new("Assets:Bank").expect("a valid account name");
+    let start = NaiveDate::from_ymd_opt(2025, 1, 1).expect("a valid date");
+    let entries = movements
+        .iter()
+        .map(|&(offset, account_index, commodity_index, number)| {
+            let mut transaction = transaction(vec![
+                Posting {
+                    account: AccountName::new(FLOW_ACCOUNTS[account_index])
+                        .expect("a valid account name"),
+                    amount: Some(Amount {
+                        number,
+                        commodity: commodity(commodity_index),
+                    }),
+                    transaction_cost: None,
+                    meta: Metadata::new(),
+                },
+                Posting {
+                    account: bank.clone(),
+                    amount: Some(Amount {
+                        number: -number,
+                        commodity: commodity(commodity_index),
+                    }),
+                    transaction_cost: None,
+                    meta: Metadata::new(),
+                },
+            ]);
+            transaction.date = start + chrono::Days::new(offset as u64);
+            Entry::Transaction(transaction)
+        })
+        .collect();
+    Journal { entries }
+}
+
+proptest! {
+    #[test]
+    fn monthly_flows_add_up_to_the_period_totals(
+        movements in prop::collection::vec(flow_movement(), 0..40),
+        start_offset in 0i64..365,
+        length in 0i64..400,
+    ) {
+        let journal = flow_journal(&movements);
+        let start = NaiveDate::from_ymd_opt(2025, 1, 1).expect("a valid date")
+            + chrono::Days::new(start_offset as u64);
+        let period = Period::new(start, start + chrono::Days::new(length as u64))
+            .expect("a valid period");
+
+        let cash_flow = monthly_flow(&journal, period, &AccountClassification::default());
+
+        let mut income = Amounts::new();
+        let mut expenses = Amounts::new();
+        let mut net = Amounts::new();
+        let mut previous_end: Option<NaiveDate> = None;
+        for month in &cash_flow.months {
+            income.merge(&month.flow.income);
+            expenses.merge(&month.flow.expenses);
+            net.merge(&month.flow.net);
+            if let Some(end) = previous_end {
+                prop_assert_eq!(end.succ_opt(), Some(month.start), "months must be contiguous");
+            }
+            previous_end = Some(month.end);
+        }
+        prop_assert_eq!(cash_flow.months.first().map(|month| month.start), Some(period.start()));
+        prop_assert_eq!(previous_end, Some(period.end()));
+        prop_assert_eq!(amounts_by_name(&income), amounts_by_name(&cash_flow.totals.income));
+        prop_assert_eq!(amounts_by_name(&expenses), amounts_by_name(&cash_flow.totals.expenses));
+        prop_assert_eq!(amounts_by_name(&net), amounts_by_name(&cash_flow.totals.net));
     }
 }

@@ -1,6 +1,8 @@
 use pactole_core::{
-    Amounts, ExpenseGrouping, RegisterEntry, Report, Valuator, balance_sheet, compare_reports,
-    expense_breakdown_with_options, income_statement, periods_have_same_length, register,
+    Amounts, ExpenseGrouping, FlowAmounts, RegisterEntry, Report, Valuator, balance_sheet,
+    compare_reports, daily_flow, declared_accounts, expense_breakdown_with_options,
+    income_statement, monthly_flow, net_worth, net_worth_change, periods_have_same_length,
+    register,
 };
 
 use crate::backend::{LedgerReader, LedgerSnapshot};
@@ -8,10 +10,12 @@ use crate::capabilities::{BackendCapabilities, Capability};
 use crate::diagnostics::Diagnostic;
 use crate::errors::{ApplicationError, InvalidQuery, WriteError};
 use crate::queries::{
-    BalanceQuery, DiagnosticsQuery, ExpensesQuery, IncomeQuery, RegisterQuery, ValuationRequest,
+    BalanceQuery, CashFlowQuery, DailyFlowQuery, DiagnosticsQuery, ExpensesQuery, IncomeQuery,
+    NetWorthQuery, RegisterQuery, ValuationRequest,
 };
 use crate::results::{
-    BalanceResult, DiagnosticsResult, ExpensesResult, IncomeResult, RegisterResult,
+    AccountsResult, BalanceResult, CashFlowResult, DailyFlowResult, DiagnosticsResult,
+    ExpensesResult, IncomeResult, NetWorthPoint, NetWorthResult, RegisterResult,
 };
 use crate::writer::{LedgerWriter, WriteRequest, WriteResult, WriteTransactionRequest};
 
@@ -160,6 +164,111 @@ impl<R: LedgerReader> Application<R> {
 
         Ok(IncomeResult {
             report,
+            diagnostics,
+        })
+    }
+
+    /// Lists the accounts opened in the journal.
+    pub fn accounts(&self) -> Result<AccountsResult, ApplicationError> {
+        let (journal, diagnostics) = self.ready_journal()?;
+        Ok(AccountsResult {
+            accounts: declared_accounts(&journal),
+            diagnostics,
+        })
+    }
+
+    /// Builds the monthly income and expenses of a period, optionally valued
+    /// in one commodity at a single date.
+    pub fn cash_flow(&self, query: CashFlowQuery) -> Result<CashFlowResult, ApplicationError> {
+        let (journal, diagnostics) = self.ready_journal()?;
+        validate_valuation(&journal, query.valuation.as_ref())?;
+
+        let mut cash_flow = monthly_flow(&journal, query.period, &query.classification);
+        let valuation = match query.valuation.as_ref() {
+            Some(valuation) => {
+                let mut valuator = Valuator::new(&journal, valuation.target.clone(), valuation.at);
+                for month in &mut cash_flow.months {
+                    convert_flow(&mut month.flow, &mut valuator)?;
+                }
+                convert_flow(&mut cash_flow.totals, &mut valuator)?;
+                Some(valuator.valuation())
+            }
+            None => None,
+        };
+
+        Ok(CashFlowResult {
+            cash_flow,
+            valuation,
+            diagnostics,
+        })
+    }
+
+    /// Builds assets, liabilities and net worth at several dates, with the
+    /// net-worth change between consecutive points.
+    ///
+    /// When a valuation commodity is requested, each point is valued at the
+    /// query's `at` date, or at its own date otherwise, and the change is
+    /// computed from the valued amounts.
+    pub fn net_worth(&self, query: NetWorthQuery) -> Result<NetWorthResult, ApplicationError> {
+        let (journal, diagnostics) = self.ready_journal()?;
+
+        let mut points: Vec<NetWorthPoint> = Vec::with_capacity(query.dates.len());
+        for date in query.dates {
+            let mut value = net_worth(&journal, date, &query.classification);
+            let valuation = match &query.target {
+                Some(target) => {
+                    let request = ValuationRequest {
+                        target: target.clone(),
+                        at: query.at.unwrap_or(date.date()),
+                    };
+                    validate_valuation(&journal, Some(&request))?;
+                    let mut valuator = Valuator::new(&journal, request.target, request.at);
+                    value.assets = valuator.convert_amounts(&value.assets)?;
+                    value.liabilities = valuator.convert_amounts(&value.liabilities)?;
+                    value.net_worth = valuator.convert_amounts(&value.net_worth)?;
+                    Some(valuator.valuation())
+                }
+                None => None,
+            };
+            let change = points
+                .last()
+                .map(|previous| net_worth_change(&previous.value.net_worth, &value.net_worth));
+            points.push(NetWorthPoint {
+                date,
+                value,
+                change,
+                valuation,
+            });
+        }
+
+        Ok(NetWorthResult {
+            points,
+            diagnostics,
+        })
+    }
+
+    /// Builds daily income and expense activity, optionally valued in one commodity.
+    pub fn daily_flow(&self, query: DailyFlowQuery) -> Result<DailyFlowResult, ApplicationError> {
+        let (journal, diagnostics) = self.ready_journal()?;
+        validate_valuation(&journal, query.valuation.as_ref())?;
+
+        let mut days = daily_flow(&journal, query.period, &query.classification);
+        let valuation = match query.valuation.as_ref() {
+            Some(valuation) => {
+                let mut valuator = Valuator::new(&journal, valuation.target.clone(), valuation.at);
+                for day in &mut days {
+                    day.income = valuator.convert_amounts(&day.income)?;
+                    day.expenses = valuator.convert_amounts(&day.expenses)?;
+                    day.net = valuator.convert_amounts(&day.net)?;
+                }
+                Some(valuator.valuation())
+            }
+            None => None,
+        };
+
+        Ok(DailyFlowResult {
+            days,
+            valuation,
             diagnostics,
         })
     }
@@ -322,6 +431,14 @@ fn value_report(
     };
     let mut valuator = Valuator::new(journal, valuation.target.clone(), valuation.at);
     report.value_in(&mut valuator)?;
+    Ok(())
+}
+
+/// Values income, expenses and net result with the same valuator.
+fn convert_flow(flow: &mut FlowAmounts, valuator: &mut Valuator) -> Result<(), ApplicationError> {
+    flow.income = valuator.convert_amounts(&flow.income)?;
+    flow.expenses = valuator.convert_amounts(&flow.expenses)?;
+    flow.net = valuator.convert_amounts(&flow.net)?;
     Ok(())
 }
 
@@ -550,5 +667,150 @@ mod tests {
                 capability: Capability::Write
             }
         ));
+    }
+
+    #[test]
+    fn accounts_lists_the_declared_accounts() {
+        let application = Application::new(FakeReader {
+            snapshot: LedgerSnapshot::Ready {
+                journal: journal(),
+                revision: Revision(String::from("initial")),
+                diagnostics: vec![],
+            },
+        });
+
+        let result = application.accounts().unwrap();
+
+        assert_eq!(result.accounts.len(), 1);
+        assert_eq!(result.accounts[0].name.as_str(), "Assets:Checking");
+        assert_eq!(result.accounts[0].opened, date());
+        assert_eq!(result.accounts[0].closed, None);
+    }
+
+    #[test]
+    fn cash_flow_and_net_worth_follow_the_journal() {
+        let eur = pactole_core::CommodityName::new("EUR").unwrap();
+        let posting = |account: &str, number: i64| pactole_core::Posting {
+            account: pactole_core::AccountName::new(account).unwrap(),
+            amount: Some(pactole_core::Amount {
+                number: rust_decimal::Decimal::new(number, 0),
+                commodity: eur.clone(),
+            }),
+            transaction_cost: None,
+            meta: Metadata::default(),
+        };
+        let mut salary = transaction();
+        salary.postings = vec![
+            posting("Assets:Checking", 100),
+            posting("Income:Salary", -100),
+        ];
+        let mut card = transaction();
+        card.date = date().succ_opt().unwrap();
+        card.postings = vec![
+            posting("Expenses:Food", 30),
+            posting("Liabilities:Card", -30),
+        ];
+        let application = Application::new(FakeReader {
+            snapshot: LedgerSnapshot::Ready {
+                journal: Journal {
+                    entries: vec![Entry::Transaction(salary), Entry::Transaction(card)],
+                },
+                revision: Revision(String::from("initial")),
+                diagnostics: vec![],
+            },
+        });
+
+        let flow = application
+            .cash_flow(CashFlowQuery {
+                period: pactole_core::Period::new(date(), date().succ_opt().unwrap()).unwrap(),
+                classification: AccountClassification::default(),
+                valuation: None,
+            })
+            .unwrap();
+        assert_eq!(flow.cash_flow.months.len(), 1);
+        assert_eq!(
+            flow.cash_flow.totals.net.get(&eur),
+            Some(rust_decimal::Decimal::new(70, 0))
+        );
+
+        let worth = application
+            .net_worth(NetWorthQuery {
+                dates: vec![
+                    pactole_core::ReferenceDate::new(date()),
+                    pactole_core::ReferenceDate::new(date().succ_opt().unwrap()),
+                ],
+                classification: AccountClassification::default(),
+                target: None,
+                at: None,
+            })
+            .unwrap();
+        assert_eq!(worth.points[0].change, None);
+        assert_eq!(
+            worth.points[1].value.net_worth.get(&eur),
+            Some(rust_decimal::Decimal::new(70, 0))
+        );
+        assert_eq!(
+            worth.points[1]
+                .change
+                .as_ref()
+                .and_then(|change| change.get(&eur)),
+            Some(rust_decimal::Decimal::new(-30, 0))
+        );
+    }
+
+    #[test]
+    fn daily_flow_reports_income_and_expenses_per_day() {
+        let eur = pactole_core::CommodityName::new("EUR").unwrap();
+        let posting = |account: &str, number: i64| pactole_core::Posting {
+            account: pactole_core::AccountName::new(account).unwrap(),
+            amount: Some(pactole_core::Amount {
+                number: rust_decimal::Decimal::new(number, 0),
+                commodity: eur.clone(),
+            }),
+            transaction_cost: None,
+            meta: Metadata::default(),
+        };
+        let mut salary = transaction();
+        salary.postings = vec![
+            posting("Assets:Checking", 100),
+            posting("Income:Salary", -100),
+        ];
+        let mut rent = transaction();
+        rent.postings = vec![
+            posting("Expenses:Rent", 30),
+            posting("Assets:Checking", -30),
+        ];
+        let application = Application::new(FakeReader {
+            snapshot: LedgerSnapshot::Ready {
+                journal: Journal {
+                    entries: vec![Entry::Transaction(salary), Entry::Transaction(rent)],
+                },
+                revision: Revision(String::from("initial")),
+                diagnostics: vec![],
+            },
+        });
+
+        let result = application
+            .daily_flow(DailyFlowQuery {
+                period: pactole_core::Period::single(date()),
+                classification: AccountClassification::default(),
+                valuation: None,
+            })
+            .unwrap();
+
+        assert_eq!(result.days.len(), 1);
+        assert_eq!(
+            result.days[0].income.get(&eur),
+            Some(rust_decimal::Decimal::new(100, 0))
+        );
+        assert_eq!(
+            result.days[0].expenses.get(&eur),
+            Some(rust_decimal::Decimal::new(30, 0))
+        );
+        assert_eq!(
+            result.days[0].net.get(&eur),
+            Some(rust_decimal::Decimal::new(70, 0))
+        );
+        assert!(result.valuation.is_none());
     }
 }

@@ -39,6 +39,41 @@ pub struct IncomeQuery {
     pub valuation: Option<ValuationRequest>,
 }
 
+/// Parameters for a monthly income and expense query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashFlowQuery {
+    /// Period covered by the months.
+    pub period: Period,
+    /// Account classification used to identify income and expenses.
+    pub classification: AccountClassification,
+    /// Optional market-price valuation, applied at one date to every month.
+    pub valuation: Option<ValuationRequest>,
+}
+
+/// Parameters for a net-worth series query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetWorthQuery {
+    /// Reference dates of the points, in chronological order.
+    pub dates: Vec<ReferenceDate>,
+    /// Account classification used to identify assets and liabilities.
+    pub classification: AccountClassification,
+    /// Optional valuation commodity.
+    pub target: Option<CommodityName>,
+    /// Valuation date; each point is valued at its own date when absent.
+    pub at: Option<NaiveDate>,
+}
+
+/// Parameters for a daily income and expense activity query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DailyFlowQuery {
+    /// Period covered by the activity.
+    pub period: Period,
+    /// Account classification used to identify income and expenses.
+    pub classification: AccountClassification,
+    /// Optional market-price valuation.
+    pub valuation: Option<ValuationRequest>,
+}
+
 /// Parameters for a comparison between two periods.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComparisonRequest {

@@ -150,6 +150,7 @@ matches them exactly and case-sensitively.
 | `income` | `["Income"]` | Income accounts |
 | `expenses` | `["Expenses"]` | Expense accounts |
 | `uncategorized` | Not set | Accounts used for uncategorized expense transactions (exact account or subaccounts) |
+| `currency` | Not set | Reference commodity of the web dashboard, which values its summaries in it. It must be declared by the journal |
 
 A key left out keeps its default, so a journal only has to configure the
 convention it actually uses. An account whose root matches no list is reported
@@ -166,6 +167,7 @@ equity = ["Capitaux"]
 income = ["Revenus"]
 expenses = ["Depenses", "Impots"]
 uncategorized = ["Depenses:A-Revoir"]
+currency = "EUR"
 ```
 
 Each key replaces the whole list: the lists are not unioned across layers. See

@@ -7,3 +7,5 @@ assets = ["Actifs"]
 equity = ["Capitaux"]
 income = ["Revenus"]
 expenses = ["Depenses", "Impots"]
+# Summaries (the web dashboard) are valued in this commodity.
+currency = "EUR"

@@ -18,8 +18,12 @@ mod accounts;
 mod amounts;
 /// Balance-sheet construction.
 mod balance_sheet;
+/// Monthly income and expenses.
+mod cash_flow;
 /// Period-to-period report comparison.
 mod comparison;
+/// Daily income and expense activity.
+mod daily_flow;
 /// Report-specific errors.
 mod error;
 /// Expense breakdown construction.
@@ -28,6 +32,8 @@ mod expenses;
 mod grouping;
 /// Income-statement construction.
 mod income_statement;
+/// Assets, liabilities and net worth.
+mod net_worth;
 /// Inclusive reporting periods and scopes.
 mod period;
 /// Text, JSON and CSV rendering.
@@ -38,15 +44,18 @@ mod valuation;
 pub use accounts::{AccountBalances, AccountGrouping};
 pub use amounts::Amounts;
 pub use balance_sheet::{AccountClassification, balance_sheet};
+pub use cash_flow::{CashFlow, FlowAmounts, MonthFlow, monthly_flow};
 pub use comparison::{
     ComparisonLine, ComparisonReport, ComparisonValuation, DiffDirection, DiffMode,
     compare_reports, periods_have_same_length, previous_period,
 };
+pub use daily_flow::{DailyFlowDay, daily_flow};
 pub use error::ReportError;
 pub use expenses::{
     ExpenseGrouping, ExpenseOptions, expense_breakdown, expense_breakdown_with_options,
 };
 pub use income_statement::{IncomeGrouping, income_statement};
+pub use net_worth::{NetWorth, net_worth, net_worth_change};
 pub use period::{Period, ReferenceDate, ReportScope};
 pub use valuation::{Valuation, ValuationPrice, Valuator};
 

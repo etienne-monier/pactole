@@ -22,4 +22,5 @@ url.workspace = true
 
 [dev-dependencies]
 pactole-storage-fs.workspace = true
+rust_decimal.workspace = true
 tower.workspace = true

@@ -42,6 +42,7 @@
 //! equity = ["Equity", "Capitaux"]
 //! income = ["Income", "Revenus"]
 //! expenses = ["Expenses", "Depenses"]
+//! currency = "EUR"
 //!
 //! [import]
 //! bank_account = "Assets:Checking"
@@ -535,6 +536,7 @@ fn resolve_reports(merged: &RawFile) -> ReportOptions {
         income: reports.income.clone(),
         expenses: reports.expenses.clone(),
         uncategorized: reports.uncategorized.clone(),
+        currency: reports.currency.clone(),
     }
 }
 

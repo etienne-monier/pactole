@@ -24,6 +24,9 @@ pub struct ReportOptions {
     /// Accounts considered uncategorized (exact or by prefix). When omitted,
     /// the CLI falls back to `[import] default_counter_account` if present.
     pub uncategorized: Option<Vec<String>>,
+    /// Reference commodity in which front-ends value their summaries (the web
+    /// dashboard). It must be declared by the journal.
+    pub currency: Option<String>,
 }
 
 impl ReportOptions {

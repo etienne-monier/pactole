@@ -17,8 +17,9 @@ use axum::{
 };
 use chrono::{Datelike, Local, NaiveDate};
 use pactole_app::{
-    Application, ApplicationError, BackendError, BackendOperation, BalanceQuery, ComparisonRequest,
-    Diagnostic, DiagnosticsQuery, ExpensesQuery, IncomeQuery, RegisterQuery, ValuationRequest,
+    Application, ApplicationError, BackendError, BackendOperation, BalanceQuery, CashFlowQuery,
+    ComparisonRequest, DailyFlowQuery, Diagnostic, DiagnosticsQuery, ExpensesQuery, IncomeQuery,
+    NetWorthQuery, RegisterQuery, ValuationRequest,
 };
 use pactole_config::{FormatOptions, ImportConfig, ReportOptions};
 use pactole_core::{
@@ -105,9 +106,14 @@ where
 
     Router::new()
         .route("/api/v1/capabilities", get(capabilities::<R>))
+        .route("/api/v1/settings", get(settings::<R>))
+        .route("/api/v1/accounts", get(accounts::<R>))
         .route("/api/v1/balance", get(balance::<R>))
         .route("/api/v1/balance-series", get(balance_series::<R>))
+        .route("/api/v1/net-worth", get(net_worth::<R>))
         .route("/api/v1/income", get(income::<R>))
+        .route("/api/v1/cash-flow", get(cash_flow::<R>))
+        .route("/api/v1/daily-flow", get(daily_flow::<R>))
         .route("/api/v1/expenses", get(expenses::<R>))
         .route("/api/v1/register", get(register::<R>))
         .route("/api/v1/diagnostics", get(diagnostics::<R>))
@@ -238,6 +244,37 @@ fn host_allowed(host: &str, bind: IpAddr, port: u16) -> bool {
     parsed.is_some_and(|address| address.port() == port && address.ip() == bind)
 }
 
+async fn accounts<R>(
+    State(state): State<AppState<R>>,
+    RawQuery(raw_query): RawQuery,
+) -> Result<Json<Value>, ApiError>
+where
+    R: pactole_app::LedgerReader + Send + Sync + 'static,
+{
+    let params = query_params(raw_query)?;
+    check_params(&params, &["include_warnings"])?;
+    let include_warnings = boolean(&params, "include_warnings")?;
+    let application = Arc::clone(&state.application);
+    let result = run_application(application, move |application| application.accounts())
+        .await
+        .map_err(|error| ApiError::from_application(error, &state.options))?;
+    let accounts = result
+        .accounts
+        .iter()
+        .map(|account| {
+            json!({
+                "name": account.name.as_str(),
+                "opened": account.opened.to_string(),
+                "closed": account.closed.map(|date| date.to_string()),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "data": { "accounts": accounts },
+        "diagnostics": diagnostics_json(&result.diagnostics, &state.options, include_warnings),
+    })))
+}
+
 async fn balance<R>(
     State(state): State<AppState<R>>,
     RawQuery(raw_query): RawQuery,
@@ -286,26 +323,7 @@ where
         &params,
         &["dates", "depth", "convert_to", "at", "include_warnings"],
     )?;
-    let dates = params
-        .get("dates")
-        .ok_or_else(|| ApiError::invalid("dates is required"))?
-        .split(',')
-        .map(|value| {
-            NaiveDate::parse_from_str(value, "%Y-%m-%d")
-                .map_err(|error| ApiError::invalid(format!("invalid date: {error}")))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if dates.is_empty() {
-        return Err(ApiError::invalid("dates cannot be empty"));
-    }
-    if dates.len() > 366 {
-        return Err(ApiError::invalid(
-            "dates cannot contain more than 366 values",
-        ));
-    }
-    if dates.windows(2).any(|window| window[0] >= window[1]) {
-        return Err(ApiError::invalid("dates must be sorted and unique"));
-    }
+    let dates = series_dates(&params)?;
     let grouping = account_grouping(&params)?;
     let target = params
         .get("convert_to")
@@ -391,6 +409,185 @@ where
         &state.options,
         include_warnings,
     )))
+}
+
+async fn settings<R>(
+    State(state): State<AppState<R>>,
+    RawQuery(raw_query): RawQuery,
+) -> Result<Json<Value>, ApiError>
+where
+    R: pactole_app::LedgerReader + Send + Sync + 'static,
+{
+    let params = query_params(raw_query)?;
+    check_params(&params, &[])?;
+    let reports = &state.options.reports;
+    Ok(Json(json!({
+        "data": {
+            "reporting_currency": reports.currency,
+            "classification": {
+                "assets": roots(&reports.assets, "Assets"),
+                "liabilities": roots(&reports.liabilities, "Liabilities"),
+                "equity": roots(&reports.equity, "Equity"),
+                "income": roots(&reports.income, "Income"),
+                "expenses": roots(&reports.expenses, "Expenses"),
+            },
+        }
+    })))
+}
+
+async fn cash_flow<R>(
+    State(state): State<AppState<R>>,
+    RawQuery(raw_query): RawQuery,
+) -> Result<Json<Value>, ApiError>
+where
+    R: pactole_app::LedgerReader + Send + Sync + 'static,
+{
+    let params = query_params(raw_query)?;
+    check_params(
+        &params,
+        &["from", "to", "convert_to", "at", "include_warnings"],
+    )?;
+    let (period, _) = period_from(&params)?;
+    let valuation = valuation(&params, period.end())?;
+    let include_warnings = boolean(&params, "include_warnings")?;
+    let reports = state.options.reports.clone();
+    let application = Arc::clone(&state.application);
+    let result = run_application(application, move |application| {
+        application.cash_flow(CashFlowQuery {
+            period,
+            classification: classification(&reports),
+            valuation,
+        })
+    })
+    .await
+    .map_err(|error| ApiError::from_application(error, &state.options))?;
+    let months = result
+        .cash_flow
+        .months
+        .iter()
+        .map(|month| {
+            let mut value = flow_json(&month.flow);
+            value["month"] = json!(format!("{}-{:02}", month.year, month.month));
+            value["start"] = json!(month.start.to_string());
+            value["end"] = json!(month.end.to_string());
+            value
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "data": {
+            "months": months,
+            "totals": flow_json(&result.cash_flow.totals),
+            "valuation": result.valuation.map(|value| value_json(&value)),
+        },
+        "diagnostics": diagnostics_json(&result.diagnostics, &state.options, include_warnings),
+    })))
+}
+
+async fn net_worth<R>(
+    State(state): State<AppState<R>>,
+    RawQuery(raw_query): RawQuery,
+) -> Result<Json<Value>, ApiError>
+where
+    R: pactole_app::LedgerReader + Send + Sync + 'static,
+{
+    let params = query_params(raw_query)?;
+    check_params(&params, &["dates", "convert_to", "at", "include_warnings"])?;
+    let dates = series_dates(&params)?;
+    let target = params
+        .get("convert_to")
+        .map(|target| {
+            CommodityName::new(target.clone()).map_err(|error| ApiError::invalid(error.to_string()))
+        })
+        .transpose()?;
+    let at = optional_date(&params, "at")?;
+    if at.is_some() && target.is_none() {
+        return Err(ApiError::invalid("at requires convert_to"));
+    }
+    let include_warnings = boolean(&params, "include_warnings")?;
+    let reports = state.options.reports.clone();
+    let application = Arc::clone(&state.application);
+    let result = run_application(application, move |application| {
+        application.net_worth(NetWorthQuery {
+            dates: dates.into_iter().map(ReferenceDate::new).collect(),
+            classification: classification(&reports),
+            target,
+            at,
+        })
+    })
+    .await
+    .map_err(|error| ApiError::from_application(error, &state.options))?;
+    let points = result
+        .points
+        .iter()
+        .map(|point| {
+            json!({
+                "date": point.date.date().to_string(),
+                "assets": amounts_json(&point.value.assets),
+                "liabilities": amounts_json(&point.value.liabilities),
+                "net_worth": amounts_json(&point.value.net_worth),
+                "change": point.change.as_ref().map(amounts_json),
+                "valuation": point.valuation.as_ref().map(value_json),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "data": { "points": points },
+        "diagnostics": diagnostics_json(&result.diagnostics, &state.options, include_warnings),
+    })))
+}
+
+async fn daily_flow<R>(
+    State(state): State<AppState<R>>,
+    RawQuery(raw_query): RawQuery,
+) -> Result<Json<Value>, ApiError>
+where
+    R: pactole_app::LedgerReader + Send + Sync + 'static,
+{
+    let params = query_params(raw_query)?;
+    check_params(
+        &params,
+        &["from", "to", "convert_to", "at", "include_warnings"],
+    )?;
+    let (period, _) = period_from(&params)?;
+    let valuation = valuation(&params, period.end())?;
+    let include_warnings = boolean(&params, "include_warnings")?;
+    let reports = state.options.reports.clone();
+    let application = Arc::clone(&state.application);
+    let result = run_application(application, move |application| {
+        application.daily_flow(DailyFlowQuery {
+            period,
+            classification: classification(&reports),
+            valuation,
+        })
+    })
+    .await
+    .map_err(|error| ApiError::from_application(error, &state.options))?;
+    let mut commodities = std::collections::BTreeSet::new();
+    let days = result
+        .days
+        .iter()
+        .map(|day| {
+            for amounts in [&day.income, &day.expenses, &day.net] {
+                for (commodity, _) in amounts.iter() {
+                    commodities.insert(commodity.as_str().to_string());
+                }
+            }
+            json!({
+                "date": day.date.to_string(),
+                "income": amounts_json(&day.income),
+                "expenses": amounts_json(&day.expenses),
+                "net": amounts_json(&day.net),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "data": {
+            "commodities": commodities,
+            "days": days,
+            "valuation": result.valuation.map(|value| value_json(&value)),
+        },
+        "diagnostics": diagnostics_json(&result.diagnostics, &state.options, include_warnings),
+    })))
 }
 
 async fn expenses<R>(
@@ -853,6 +1050,38 @@ fn origin_name(origin: pactole_app::DiagnosticOrigin) -> &'static str {
     }
 }
 
+/// Parses the sorted, unique `dates` list of a series request.
+fn series_dates(params: &HashMap<String, String>) -> Result<Vec<NaiveDate>, ApiError> {
+    let dates = params
+        .get("dates")
+        .ok_or_else(|| ApiError::invalid("dates is required"))?
+        .split(',')
+        .map(|value| {
+            NaiveDate::parse_from_str(value, "%Y-%m-%d")
+                .map_err(|error| ApiError::invalid(format!("invalid date: {error}")))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if dates.is_empty() {
+        return Err(ApiError::invalid("dates cannot be empty"));
+    }
+    if dates.len() > 366 {
+        return Err(ApiError::invalid(
+            "dates cannot contain more than 366 values",
+        ));
+    }
+    if dates.windows(2).any(|window| window[0] >= window[1]) {
+        return Err(ApiError::invalid("dates must be sorted and unique"));
+    }
+    Ok(dates)
+}
+
+/// Returns the configured account roots of one category, or its default.
+fn roots(configured: &Option<Vec<String>>, default: &str) -> Vec<String> {
+    configured
+        .clone()
+        .unwrap_or_else(|| vec![default.to_string()])
+}
+
 fn classification(options: &ReportOptions) -> AccountClassification {
     let mut classification = AccountClassification::default();
     if let Some(roots) = &options.assets {
@@ -1037,6 +1266,22 @@ fn status_name(status: &TransactionStatus) -> &'static str {
 
 fn amount_json(amount: &pactole_core::Amount) -> Value {
     json!({ "commodity": amount.commodity.as_str(), "number": amount.number.to_string() })
+}
+
+fn amounts_json(amounts: &pactole_core::Amounts) -> Vec<Value> {
+    amounts
+        .iter()
+        .map(|(commodity, number)| json!({ "commodity": commodity.as_str(), "number": number.to_string() }))
+        .collect()
+}
+
+fn flow_json(flow: &pactole_core::FlowAmounts) -> Value {
+    json!({
+        "income": amounts_json(&flow.income),
+        "expenses": amounts_json(&flow.expenses),
+        "net": amounts_json(&flow.net),
+        "savings_rate": flow.savings_rate().into_iter().map(|(commodity, rate)| json!({ "commodity": commodity.as_str(), "number": rate.to_string() })).collect::<Vec<_>>(),
+    })
 }
 
 fn value_json(value: &pactole_core::Valuation) -> Value {
