@@ -43,9 +43,19 @@ The navigation drawer gives access to:
     latest movements on the asset accounts;
   - a collapsed daily spending calendar whose days link to a day detail.
 - **Balance sheet** — assets, liabilities and equity at a reference date, with
-  an optional valuation currency and date.
+  an optional valuation currency and date. Above the table, key figures show
+  the net worth (with its change over the month), assets and liabilities, then
+  net worth over the last twelve months and the largest asset and liability
+  accounts at level 2. Equity only appears in the table.
 - **Income statement** — income and expenses over a period, grouped by account,
-  payee or tag.
+  payee or tag. Above the table, key figures show income, expenses and
+  savings (with the savings rate), then a monthly cash-flow chart and the
+  largest income and expense lines. Selecting a month restricts the page to it.
+
+  The key figures and charts of both pages are shown in one currency: the one
+  of the **Currency** filter, else `[reports] currency`, else the only
+  commodity of the ledger. With several commodities and none of these, the page
+  asks for a currency. The table keeps following the filters.
 - **Expenses** — spending breakdown grouped by account, payee, tag or month,
   with optional comparison against another period. When the table shows every
   account level, the charts group accounts at level 2 so no amount is drawn

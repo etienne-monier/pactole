@@ -25,3 +25,19 @@ export function observedCommodities(
   }
   return [...commodities].sort()
 }
+
+/**
+ * Builds the conversion parameters of a summary request: the commodity the
+ * summary is shown in, and the valuation date only when the user filtered by
+ * a currency (the date requires a target commodity).
+ */
+export function summaryConversion(
+  explicit: string,
+  filterCurrency: string,
+  valuationDate: string,
+): { convert_to?: string; at?: string } {
+  if (!explicit) return {}
+  return filterCurrency && valuationDate
+    ? { convert_to: explicit, at: valuationDate }
+    : { convert_to: explicit }
+}

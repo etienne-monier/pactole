@@ -273,7 +273,11 @@ pactole/
      and `npm run build` are the frontend validation commands, and the built
      `web/dist/` is committed. The UI is presentation-only: it keeps exact
      decimal strings from the API for display, uses numbers only for chart
-     geometry, and never sums different commodities. Views: dashboard,
+     geometry, and never sums different commodities. `useChartReport` loads a
+     report plus, when charts need another request (fixed account depth, summary
+     currency), a second one; `useSummaryCurrency` resolves the currency of the
+     key figures (filter, then `[reports] currency`, then the only commodity).
+     Views: dashboard,
      balance sheet, income statement, expenses (with comparison), register and
      diagnostics.
 

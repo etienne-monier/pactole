@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Balance sheet and income statement overviews:** both pages now start with
+  key figures and charts built from the server's exact results: net worth, its
+  change and twelve-month curve and the largest asset and liability accounts
+  for the balance sheet; income, expenses, savings rate, monthly cash flow and
+  the largest income and expense lines for the income statement. Selecting a
+  month restricts the income statement to it. The equity and section
+  composition bar charts are removed.
+
 - **Household dashboard:** the web dashboard now shows, in one reference
   currency, key figures with sparklines (net worth and its monthly change,
   income, expenses, savings and savings rate) for the current or previous

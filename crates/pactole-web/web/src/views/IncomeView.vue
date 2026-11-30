@@ -2,26 +2,43 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { fetchIncome } from '@/api/client'
+import { fetchCashFlow, fetchIncome } from '@/api/client'
 import type { IncomeParams } from '@/api/types'
 import ChartCard from '@/components/ChartCard.vue'
 import DateField from '@/components/DateField.vue'
 import DiagnosticsCard from '@/components/DiagnosticsCard.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import FilterCard from '@/components/FilterCard.vue'
+import KpiCard from '@/components/KpiCard.vue'
 import LoadingBlock from '@/components/LoadingBlock.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ReportTable from '@/components/ReportTable.vue'
+import SummaryNotice from '@/components/SummaryNotice.vue'
 import ValuationDetails from '@/components/ValuationDetails.vue'
 import { useAsync } from '@/composables/useAsync'
+import { useChartReport } from '@/composables/useChartReport'
 import { useFilters } from '@/composables/useFilters'
 import { useRefresh } from '@/composables/useRefresh'
+import { useSummaryCurrency } from '@/composables/useSummaryCurrency'
 import { translateReportLabel } from '@/i18n'
-import { formatDecimal } from '@/i18n/format'
-import { buildBarOption, rowsToChartData, sectionRows } from '@/utils/charts'
+import { formatDecimal, formatMonth } from '@/i18n/format'
+import {
+  FLOW_COLORS,
+  amountSeries,
+  buildBarOption,
+  buildCashFlowOption,
+  cashFlowChartData,
+  rowsToChartData,
+  titledSectionRows,
+  topRows,
+} from '@/utils/charts'
+import { observedCommodities, summaryConversion } from '@/utils/currency'
 import { dateRangeError, todayIso, yearStartIso } from '@/utils/dates'
+import { monthsSpanYears } from '@/utils/expenses'
 import { isTrue, optional } from '@/utils/params'
-import { scopeText } from '@/utils/report'
+import { savingsRateText, scopeText, summaryChartParams } from '@/utils/report'
+
+const BREAKDOWN_LIMIT = 8
 
 const { t, locale } = useI18n()
 const { refreshKey } = useRefresh()
@@ -76,25 +93,86 @@ const params = computed<IncomeParams>(() => {
 })
 const dateError = computed(() => dateRangeError(filters.from, filters.to))
 
-const { data, error, loading, run } = useAsync((signal) =>
-  fetchIncome(params.value, { signal }),
+const filterCurrency = computed(() => optional(applied.value.convert_to) ?? '')
+const summary = useSummaryCurrency(() => filterCurrency.value)
+const conversion = computed(() =>
+  summaryConversion(summary.explicit.value, filterCurrency.value, optional(applied.value.at) ?? ''),
 )
 
-watch([params, refreshKey], () => {
-  if (!dateError.value) void run()
+const { main, chartResponse, chartLoading, chartError, run } = useChartReport(
+  params,
+  (value, signal) => fetchIncome(value, { signal }),
+  (value) => summaryChartParams(value, summary.explicit.value),
+)
+const { data, error, loading } = main
+
+const cashFlow = useAsync((signal) =>
+  fetchCashFlow(
+    { from: optional(applied.value.from), to: optional(applied.value.to), ...conversion.value },
+    { signal },
+  ),
+)
+
+watch([params, refreshKey, summary.ready, summary.explicit], () => {
+  if (dateError.value || !summary.ready.value) return
+  void run()
+  void cashFlow.run()
 }, { immediate: true })
 
 const report = computed(() => data.value?.data ?? null)
 const diagnostics = computed(() => data.value?.diagnostics ?? [])
-const chartData = computed(() =>
-  report.value
-    ? rowsToChartData(sectionRows(report.value, (label) => translateReportLabel(t, label)))
-    : null,
+
+const months = computed(() => cashFlow.data.value?.data.months ?? [])
+const totals = computed(() => cashFlow.data.value?.data.totals ?? null)
+const observed = computed(() =>
+  observedCommodities(totals.value?.income, totals.value?.expenses, totals.value?.net),
 )
-const chartOption = computed(() =>
-  chartData.value
-    ? buildBarOption(chartData.value, { format: (value) => formatDecimal(value, locale.value) })
-    : null,
+const currency = computed(() => summary.resolve(observed.value))
+const needsCurrency = computed(() => !currency.value && observed.value.length > 1)
+const missing = computed(() => cashFlow.data.value?.data.valuation?.missing ?? [])
+
+const chartFormat = computed(() => ({
+  format: (value: string) => formatDecimal(value, locale.value),
+}))
+
+const cashFlowData = computed(() => {
+  if (!currency.value || months.value.length === 0) return null
+  const withYear = monthsSpanYears(months.value.map((month) => month.month))
+  return cashFlowChartData(
+    months.value,
+    currency.value,
+    { income: t('income.income'), expenses: t('income.expenses'), net: t('income.balance') },
+    (value) => formatMonth(value, locale.value, withYear),
+    (value) => formatMonth(value, locale.value),
+  )
+})
+const cashFlowOption = computed(() =>
+  cashFlowData.value ? buildCashFlowOption(cashFlowData.value, chartFormat.value) : null,
+)
+
+function selectMonth(index: number): void {
+  const month = months.value[index]
+  if (!month) return
+  filters.from = month.start
+  filters.to = month.end
+  apply()
+}
+
+const savingsRate = computed(() =>
+  savingsRateText(totals.value?.savings_rate, currency.value, locale.value),
+)
+
+function breakdown(title: string) {
+  const chartReport = chartResponse.value?.data
+  const rows = chartReport ? topRows(titledSectionRows(chartReport, title), BREAKDOWN_LIMIT) : []
+  const data = rows.length > 0 ? rowsToChartData(rows) : null
+  return { data, option: data ? buildBarOption(data, { ...chartFormat.value, horizontal: true }) : null }
+}
+const sources = computed(() => breakdown('Income'))
+const categories = computed(() => breakdown('Expenses'))
+
+const periodHint = computed(() =>
+  report.value ? scopeText(report.value.scope, locale.value, t('common.asOf')) : '',
 )
 </script>
 
@@ -124,9 +202,71 @@ const chartOption = computed(() =>
     </FilterCard>
 
     <ErrorAlert v-if="error" :error="error" />
+    <ErrorAlert v-else-if="chartError" :error="chartError" />
+    <ErrorAlert v-if="cashFlow.error.value" :error="cashFlow.error.value" />
     <LoadingBlock v-if="loading && !report" />
 
     <template v-if="report">
+      <SummaryNotice
+        :currency="currency"
+        :converted="Boolean(summary.explicit.value)"
+        :needs-currency="needsCurrency"
+        :missing="missing"
+      />
+
+      <div v-if="totals && !needsCurrency" class="dashboard-grid">
+        <KpiCard
+          class="span-4"
+          :label="t('income.income')"
+          :amounts="totals.income"
+          :hint="periodHint"
+          :sparkline="amountSeries(months.map((month) => month.income), currency)"
+          :color="FLOW_COLORS.income"
+        />
+        <KpiCard
+          class="span-4"
+          :label="t('income.expenses')"
+          :amounts="totals.expenses"
+          :hint="periodHint"
+          :sparkline="amountSeries(months.map((month) => month.expenses), currency)"
+          :color="FLOW_COLORS.expenses"
+        />
+        <KpiCard
+          class="span-4"
+          :label="t('income.savings')"
+          :amounts="totals.net"
+          :hint="savingsRate ? t('income.savingsRate', { rate: savingsRate }) : periodHint"
+          :sparkline="amountSeries(months.map((month) => month.net), currency)"
+          :color="FLOW_COLORS.net"
+        />
+
+        <ChartCard
+          v-if="cashFlowData"
+          class="span-12"
+          :title="t('income.cashFlow')"
+          :hint="t('income.cashFlowHint')"
+          :option="cashFlowOption"
+          :data="cashFlowData"
+          @select="selectMonth"
+        />
+        <ChartCard
+          class="span-6"
+          :title="t('income.incomeSources')"
+          :hint="t('income.breakdownHint')"
+          :option="sources.option"
+          :data="sources.data"
+          :loading="chartLoading"
+        />
+        <ChartCard
+          class="span-6"
+          :title="t('income.expenseCategories')"
+          :hint="t('income.breakdownHint')"
+          :option="categories.option"
+          :data="categories.data"
+          :loading="chartLoading"
+        />
+      </div>
+
       <VCard>
         <VCardItem>
           <VCardTitle>{{ translateReportLabel(t, report.title) }}</VCardTitle>
@@ -137,13 +277,6 @@ const chartOption = computed(() =>
           <ReportTable :report="report" />
         </VCardText>
       </VCard>
-
-      <ChartCard
-        :title="t('income.composition')"
-        :hint="t('income.compositionHint')"
-        :option="chartOption"
-        :data="chartData"
-      />
 
       <DiagnosticsCard :diagnostics="diagnostics" />
     </template>

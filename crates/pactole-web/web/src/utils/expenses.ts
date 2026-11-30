@@ -1,6 +1,7 @@
 import type { ExpensesParams, Report } from '@/api/types'
 import { type ChartRow, mainSectionRows, topRows } from '@/utils/charts'
 import { isTrue, optional } from '@/utils/params'
+import { chartDepthParams } from '@/utils/report'
 
 /** Account depth the expense charts use when the table shows every level. */
 export const EXPENSE_CHART_DEPTH = '2'
@@ -111,10 +112,7 @@ export function expensesParams(values: Record<string, string>): ExpensesParams {
  * overlap; the table keeps every level.
  */
 export function expenseChartParams(params: ExpensesParams): ExpensesParams | null {
-  if (params.by !== undefined || params.depth !== undefined) {
-    return null
-  }
-  return { ...params, depth: EXPENSE_CHART_DEPTH }
+  return chartDepthParams(params, EXPENSE_CHART_DEPTH)
 }
 
 /**

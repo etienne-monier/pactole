@@ -54,3 +54,42 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* 12-column grid shared by the dashboard and the report pages. */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+.span-3 {
+  grid-column: span 3;
+}
+.span-4 {
+  grid-column: span 4;
+}
+.span-6 {
+  grid-column: span 6;
+}
+.span-12 {
+  grid-column: span 12;
+}
+
+@media (max-width: 1280px) {
+  .span-3 {
+    grid-column: span 6;
+  }
+  .span-4 {
+    grid-column: span 6;
+  }
+}
+@media (max-width: 960px) {
+  .span-4,
+  .span-6 {
+    grid-column: span 12;
+  }
+}
+@media (max-width: 600px) {
+  .span-3 {
+    grid-column: span 12;
+  }
+}

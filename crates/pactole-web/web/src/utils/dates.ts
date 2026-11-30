@@ -50,6 +50,12 @@ export function monthEnds(count: number, today: Date = new Date()): string[] {
   return dates
 }
 
+/** Returns the month ends of the `count` months up to an ISO date, oldest first. */
+export function monthEndsUntil(date: string, count: number): string[] {
+  const [year, month, day] = date.split('-').map(Number)
+  return monthEnds(count, new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1))
+}
+
 /** Returns a period covering the last `count` months, oldest first. */
 export function monthRange(count: number, today: Date = new Date()): { from: string; to: string } {
   const first = new Date(today.getFullYear(), today.getMonth() - (count - 1), 1)

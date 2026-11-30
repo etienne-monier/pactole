@@ -388,6 +388,17 @@ export function amountNumber(amounts: readonly Amount[] | null | undefined, comm
   return amounts?.find((amount) => amount.commodity === commodity)?.number
 }
 
+/** Converts a list of per-commodity amounts to chart values for one commodity. */
+export function amountSeries(
+  values: readonly (readonly Amount[] | null | undefined)[],
+  commodity: string,
+): (number | null)[] {
+  return values.map((amounts) => {
+    const number = amountNumber(amounts, commodity)
+    return number === undefined ? null : chartNumber(number)
+  })
+}
+
 /** Colors of the cash-flow series, shared by the dashboard and the reports. */
 export const FLOW_COLORS = {
   income: '#2e7d32',

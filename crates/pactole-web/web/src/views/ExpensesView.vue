@@ -14,7 +14,7 @@ import LoadingBlock from '@/components/LoadingBlock.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ReportTable from '@/components/ReportTable.vue'
 import ValuationDetails from '@/components/ValuationDetails.vue'
-import { useAsync } from '@/composables/useAsync'
+import { useChartReport } from '@/composables/useChartReport'
 import { useFilters } from '@/composables/useFilters'
 import { useRefresh } from '@/composables/useRefresh'
 import { translateReportLabel } from '@/i18n'
@@ -149,7 +149,6 @@ const groupingLabel = computed(
 )
 
 const params = computed(() => expensesParams(applied.value))
-const chartParams = computed(() => expenseChartParams(params.value))
 const dateError = computed(() => dateRangeError(filters.from, filters.to))
 const comparisonDateError = computed(() =>
   filters.compare === 'absolute'
@@ -157,17 +156,16 @@ const comparisonDateError = computed(() =>
     : null,
 )
 
-const { data, error, loading, run } = useAsync((signal) =>
-  fetchExpenses(params.value, { signal }),
+const { main, chartParams, chartResponse, chartLoading, chartError, run } = useChartReport(
+  params,
+  (value, signal) => fetchExpenses(value, { signal }),
+  expenseChartParams,
 )
-const chartRequest = useAsync((signal) =>
-  fetchExpenses(chartParams.value ?? params.value, { signal }),
-)
+const { data, error, loading } = main
 
 watch([params, refreshKey], () => {
   if (dateError.value || comparisonDateError.value) return
   void run()
-  if (chartParams.value) void chartRequest.run()
 }, { immediate: true })
 
 const report = computed(() => data.value?.data.current ?? null)
@@ -176,8 +174,6 @@ const diagnostics = computed(() => data.value?.diagnostics ?? [])
 
 // Charts use their own fixed-depth response when the table shows every
 // account level, so no amount is drawn twice.
-const chartResponse = computed(() => (chartParams.value ? chartRequest.data.value : data.value))
-const chartLoading = computed(() => (chartParams.value ? chartRequest.loading.value : loading.value))
 const chartReport = computed(() => chartResponse.value?.data.current ?? null)
 const chartComparison = computed(() => chartResponse.value?.data.comparison ?? null)
 
@@ -310,7 +306,7 @@ function periodText(period: ComparisonPeriod): string {
     </FilterCard>
 
     <ErrorAlert v-if="error" :error="error" />
-    <ErrorAlert v-else-if="chartParams && chartRequest.error.value" :error="chartRequest.error.value" />
+    <ErrorAlert v-else-if="chartError" :error="chartError" />
     <LoadingBlock v-if="loading && !report" />
 
     <template v-if="report">

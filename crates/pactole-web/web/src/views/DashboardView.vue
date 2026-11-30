@@ -24,10 +24,10 @@ import PageHeader from '@/components/PageHeader.vue'
 import Sparkline from '@/components/Sparkline.vue'
 import { useAsync } from '@/composables/useAsync'
 import { useRefresh } from '@/composables/useRefresh'
-import { chartNumber, formatDate, formatDecimal, formatMonth } from '@/i18n/format'
+import { formatDate, formatDecimal, formatMonth } from '@/i18n/format'
 import {
   FLOW_COLORS,
-  amountNumber,
+  amountSeries,
   buildBarOption,
   buildCashFlowOption,
   buildLineOption,
@@ -39,6 +39,7 @@ import {
 } from '@/utils/charts'
 import { observedCommodities, resolveCurrency } from '@/utils/currency'
 import { isoDate, monthEnds, monthRange, todayIso } from '@/utils/dates'
+import { savingsRateText } from '@/utils/report'
 
 const RECENT_DAYS = 90
 const RECENT_LIMIT = 10
@@ -180,16 +181,12 @@ const missingConversions = computed(() => {
 const monthLabel = computed(() => (month.value ? formatMonth(month.value.month, locale.value) : ''))
 
 function series(values: readonly (readonly Amount[] | null | undefined)[]): (number | null)[] {
-  return values.map((amounts) => {
-    const number = amountNumber(amounts, currency.value)
-    return number === undefined ? null : chartNumber(number)
-  })
+  return amountSeries(values, currency.value)
 }
 
-const savingsRate = computed(() => {
-  const rate = amountNumber(month.value?.savings_rate, currency.value)
-  return rate === undefined ? null : `${formatDecimal(rate, locale.value, undefined, false)} %`
-})
+const savingsRate = computed(() =>
+  savingsRateText(month.value?.savings_rate, currency.value, locale.value),
+)
 
 const chartFormat = computed(() => ({
   format: (value: string) => formatDecimal(value, locale.value),
@@ -467,23 +464,6 @@ function openDay(date: string): void {
 .currency-select {
   min-width: 120px;
 }
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 16px;
-}
-.span-3 {
-  grid-column: span 3;
-}
-.span-4 {
-  grid-column: span 4;
-}
-.span-6 {
-  grid-column: span 6;
-}
-.span-12 {
-  grid-column: span 12;
-}
 .account-row {
   display: flex;
   justify-content: space-between;
@@ -492,24 +472,5 @@ function openDay(date: string): void {
 .account-name {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-@media (max-width: 1280px) {
-  .span-3 {
-    grid-column: span 6;
-  }
-  .span-4 {
-    grid-column: span 6;
-  }
-}
-@media (max-width: 960px) {
-  .span-4,
-  .span-6 {
-    grid-column: span 12;
-  }
-}
-@media (max-width: 600px) {
-  .span-3 {
-    grid-column: span 12;
-  }
 }
 </style>
