@@ -69,7 +69,7 @@ Re-exported from `src/lib.rs`:
 - `pactole-core` (domain models), `pactole-syntax` (tolerant parsing,
   spans, diagnostics), `pactole-config` (`ValidationOptions`,
   `FormatOptions`), `tree-sitter` (raw CST nodes for AST → model
-  conversion and formatting), `chrono`, `rust_decimal`, `thiserror`.
+  conversion and formatting), `jiff`, `rust_decimal`, `thiserror`.
   `toml` appears in `Cargo.toml` as a declared dependency but is
   currently used by no module of this crate; it is reserved for future
   structured metadata value support.

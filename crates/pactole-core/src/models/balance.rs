@@ -1,5 +1,5 @@
 use crate::models::names::{AccountName, CommodityName, Metadata};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 
 // -------------------------------------------------
@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Balance {
     /// Date of the assertion.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Account whose balance is asserted.
     pub account: AccountName,
     /// Expected amount.

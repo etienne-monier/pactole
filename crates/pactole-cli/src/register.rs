@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use chrono::NaiveDate;
+use jiff::{Zoned, civil::Date};
 use pactole_app::{RegisterQuery, ValuationRequest};
 use pactole_config::ValidationOptions;
 use pactole_core::{AccountName, RegisterFilter, TransactionStatus};
@@ -13,8 +13,8 @@ use crate::commands::{RegisterFormatArg, StatusArg};
 pub(crate) fn run(
     file: PathBuf,
     account: Option<String>,
-    from: Option<NaiveDate>,
-    to: Option<NaiveDate>,
+    from: Option<Date>,
+    to: Option<Date>,
     payee: Option<String>,
     narration: Option<String>,
     tag: Option<String>,
@@ -23,7 +23,7 @@ pub(crate) fn run(
     status: Option<StatusArg>,
     format: RegisterFormatArg,
     convert_to: Option<String>,
-    at: Option<NaiveDate>,
+    at: Option<Date>,
     validation: &ValidationOptions,
 ) -> ExitCode {
     let account = match account {
@@ -46,9 +46,7 @@ pub(crate) fn run(
         status: status.map(TransactionStatus::from),
     };
 
-    let default_at = filter
-        .to
-        .unwrap_or_else(|| chrono::Local::now().date_naive());
+    let default_at = filter.to.unwrap_or_else(|| Zoned::now().date());
     let valuation = match convert_to {
         Some(target) => Some(ValuationRequest {
             target: match pactole_core::CommodityName::new(target) {

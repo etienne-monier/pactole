@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use pactole_core::{Transaction, TransactionStatus};
 use pactole_import::{
     Direction, ImportConfig, ImportDateField, ImportError, ImportOptions, ImportWarning, Rule,
@@ -65,7 +65,7 @@ fn imports_an_xml_bank_statement() {
     assert_eq!(outcome.transactions.len(), 2);
 
     let debit = &outcome.transactions[0];
-    assert_eq!(debit.date, NaiveDate::from_ymd_opt(2026, 9, 3).unwrap());
+    assert_eq!(debit.date, Date::new(2026, 9, 3).unwrap());
     assert_eq!(debit.status, TransactionStatus::Cleared);
     assert_eq!(debit.payee.as_deref(), Some("CARREFOUR"));
     assert_eq!(debit.narration.as_deref(), Some("Courses"));
@@ -101,13 +101,10 @@ fn selects_configured_primary_and_effective_ofx_dates() {
     config.effective_date_field = Some(vec![ImportDateField::Available, ImportDateField::User]);
 
     let outcome = pactole_import::import_ofx(source.as_bytes(), &config, &HashSet::new()).unwrap();
-    assert_eq!(
-        outcome.transactions[0].date,
-        NaiveDate::from_ymd_opt(2026, 9, 2).unwrap()
-    );
+    assert_eq!(outcome.transactions[0].date, Date::new(2026, 9, 2).unwrap());
     assert_eq!(
         outcome.transactions[0].effective_date,
-        Some(NaiveDate::from_ymd_opt(2026, 9, 4).unwrap())
+        Some(Date::new(2026, 9, 4).unwrap())
     );
 }
 
@@ -127,7 +124,7 @@ fn filters_from_date_and_sorts_oldest_first() {
         &base_config(),
         &no_fitids(),
         ImportOptions {
-            from: Some(NaiveDate::from_ymd_opt(2026, 9, 5).unwrap()),
+            from: Some(Date::new(2026, 9, 5).unwrap()),
             no_imported_payee: None,
             omit_negative_amount: None,
         },
@@ -135,10 +132,7 @@ fn filters_from_date_and_sorts_oldest_first() {
     .unwrap();
 
     assert_eq!(outcome.transactions.len(), 1);
-    assert_eq!(
-        outcome.transactions[0].date,
-        NaiveDate::from_ymd_opt(2026, 9, 5).unwrap()
-    );
+    assert_eq!(outcome.transactions[0].date, Date::new(2026, 9, 5).unwrap());
 }
 
 #[test]
@@ -149,7 +143,7 @@ fn reports_the_reason_and_identity_of_skipped_transactions() {
         &base_config(),
         &known,
         ImportOptions {
-            from: Some(NaiveDate::from_ymd_opt(2026, 9, 4).unwrap()),
+            from: Some(Date::new(2026, 9, 4).unwrap()),
             no_imported_payee: None,
             omit_negative_amount: None,
         },
@@ -423,10 +417,7 @@ fn imports_a_sgml_bank_statement_carrying_acctkey() {
     assert_eq!(outcome.balances[0].account_id, "1231");
     assert_eq!(outcome.balances[0].amount, dec("100.00"));
     assert_eq!(outcome.balances[0].currency, "EUR");
-    assert_eq!(
-        outcome.balances[0].date,
-        NaiveDate::from_ymd_opt(2026, 10, 16).unwrap()
-    );
+    assert_eq!(outcome.balances[0].date, Date::new(2026, 10, 16).unwrap());
 }
 
 #[test]
@@ -438,10 +429,7 @@ fn decodes_and_imports_a_windows_1252_statement() {
     assert_eq!(outcome.transactions.len(), 1);
 
     let transaction = &outcome.transactions[0];
-    assert_eq!(
-        transaction.date,
-        NaiveDate::from_ymd_opt(2026, 10, 10).expect("date")
-    );
+    assert_eq!(transaction.date, Date::new(2026, 10, 10).expect("date"));
     assert_eq!(transaction.payee.as_deref(), Some("CAFÉ LÉON"));
     assert_eq!(
         transaction.narration.as_deref(),

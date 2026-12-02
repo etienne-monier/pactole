@@ -7,7 +7,7 @@
 //! does, and neither the order of the postings nor the entry point used to
 //! validate the journal changes the verdict.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use pactole_core::{
     AccountBalances, AccountClassification, AccountGrouping, AccountName, Amount, Amounts,
     Commodity, CommodityName, Entry, Journal, Metadata, Open, Period, Posting, ReferenceDate,
@@ -31,8 +31,8 @@ const REPORT_ACCOUNTS: [&str; 6] = [
     "Depenses:Logement:Loyer",
 ];
 
-fn date() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 1, 2).expect("a valid date")
+fn date() -> Date {
+    Date::new(2026, 1, 2).expect("a valid date")
 }
 
 /// A signed amount in cents, so every generated decimal is exact.
@@ -426,10 +426,13 @@ proptest! {
 // Reporting properties
 // ---------------------------------------------------------------------------
 
-/// A date between 2000 and roughly 2055, away from the chrono bounds.
-fn arbitrary_date() -> impl Strategy<Value = NaiveDate> {
+/// A date between 2000 and roughly 2055, away from the jiff bounds.
+fn arbitrary_date() -> impl Strategy<Value = Date> {
     (0i32..=20_000).prop_map(|days| {
-        NaiveDate::from_num_days_from_ce_opt(days + 730_000).expect("a valid date")
+        Date::new(2000, 1, 1)
+            .unwrap()
+            .checked_add(jiff::Span::new().days(i64::from(days)))
+            .expect("a valid date")
     })
 }
 
@@ -476,11 +479,11 @@ proptest! {
         start in arbitrary_date(),
         span in 0u32..=3_650,
     ) {
-        let end = start + chrono::Duration::days(i64::from(span));
+        let end = start + jiff::Span::new().days(i64::from(span));
         let period = Period::new(start, end).expect("start is not after end");
 
         for offset in -2i64..=i64::from(span) + 2 {
-            let date = start + chrono::Duration::days(offset);
+            let date = start + jiff::Span::new().days(offset);
             prop_assert_eq!(
                 period.contains(date),
                 start <= date && date <= end,
@@ -736,7 +739,7 @@ fn flow_movement() -> impl Strategy<Value = (i64, usize, usize, Decimal)> {
 
 fn flow_journal(movements: &[(i64, usize, usize, Decimal)]) -> Journal {
     let bank = AccountName::new("Assets:Bank").expect("a valid account name");
-    let start = NaiveDate::from_ymd_opt(2025, 1, 1).expect("a valid date");
+    let start = Date::new(2025, 1, 1).expect("a valid date");
     let entries = movements
         .iter()
         .map(|&(offset, account_index, commodity_index, number)| {
@@ -761,7 +764,7 @@ fn flow_journal(movements: &[(i64, usize, usize, Decimal)]) -> Journal {
                     meta: Metadata::new(),
                 },
             ]);
-            transaction.date = start + chrono::Days::new(offset as u64);
+            transaction.date = start + jiff::Span::new().days(offset as u64 as i64);
             Entry::Transaction(transaction)
         })
         .collect();
@@ -776,9 +779,9 @@ proptest! {
         length in 0i64..400,
     ) {
         let journal = flow_journal(&movements);
-        let start = NaiveDate::from_ymd_opt(2025, 1, 1).expect("a valid date")
-            + chrono::Days::new(start_offset as u64);
-        let period = Period::new(start, start + chrono::Days::new(length as u64))
+        let start = Date::new(2025, 1, 1).expect("a valid date")
+            + jiff::Span::new().days(start_offset as u64 as i64);
+        let period = Period::new(start, start + jiff::Span::new().days(length as u64 as i64))
             .expect("a valid period");
 
         let cash_flow = monthly_flow(&journal, period, &AccountClassification::default());
@@ -786,13 +789,13 @@ proptest! {
         let mut income = Amounts::new();
         let mut expenses = Amounts::new();
         let mut net = Amounts::new();
-        let mut previous_end: Option<NaiveDate> = None;
+        let mut previous_end: Option<Date> = None;
         for month in &cash_flow.months {
             income.merge(&month.flow.income);
             expenses.merge(&month.flow.expenses);
             net.merge(&month.flow.net);
             if let Some(end) = previous_end {
-                prop_assert_eq!(end.succ_opt(), Some(month.start), "months must be contiguous");
+                prop_assert_eq!(end.tomorrow().ok(), Some(month.start), "months must be contiguous");
             }
             previous_end = Some(month.end);
         }

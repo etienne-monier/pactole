@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use thiserror::Error;
 
 use crate::models::CommodityName;
@@ -10,9 +10,9 @@ pub enum ReportError {
     #[error("invalid period: start {start} is after end {end}")]
     InvalidPeriod {
         /// First day of the period.
-        start: NaiveDate,
+        start: Date,
         /// Last day of the period.
-        end: NaiveDate,
+        end: Date,
     },
     /// A report amount could not be represented after market-price conversion.
     #[error("valuation overflow converting {from_commodity} to {target}")]

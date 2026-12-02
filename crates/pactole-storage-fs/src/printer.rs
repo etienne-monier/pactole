@@ -118,10 +118,10 @@ pub fn format_transactions_with_options(
 
 /// Print one transaction, ending with a trailing newline.
 fn print_transaction(transaction: &Transaction, options: &FormatOptions, out: &mut String) {
-    out.push_str(&transaction.date.format("%Y-%m-%d").to_string());
+    out.push_str(&transaction.date.to_string());
     if let Some(effective_date) = transaction.effective_date {
         out.push('=');
-        out.push_str(&effective_date.format("%Y-%m-%d").to_string());
+        out.push_str(&effective_date.to_string());
     }
 
     out.push(' ');
@@ -840,7 +840,7 @@ mod tests {
 
     #[test]
     fn format_transactions_round_trips_through_the_parser() {
-        use chrono::NaiveDate;
+        use jiff::civil::Date;
         use pactole_core::{
             AccountName, Amount, CommodityName, Metadata, MetadataKey, Posting, Transaction,
             TransactionStatus,
@@ -854,7 +854,7 @@ mod tests {
         );
 
         let transaction = Transaction {
-            date: NaiveDate::from_ymd_opt(2026, 9, 3).unwrap(),
+            date: Date::new(2026, 9, 3).unwrap(),
             effective_date: None,
             status: TransactionStatus::Cleared,
             payee: Some("Carrefour".to_string()),
@@ -919,7 +919,7 @@ mod tests {
 
     #[test]
     fn transaction_serializer_round_trips_both_cost_annotation_forms() {
-        use chrono::NaiveDate;
+        use jiff::civil::Date;
         use pactole_core::{
             AccountName, Amount, CommodityName, Metadata, Posting, Transaction, TransactionCost,
             TransactionCostAnnotation, TransactionStatus,
@@ -928,7 +928,7 @@ mod tests {
 
         let quote_commodity = CommodityName::new("EUR").unwrap();
         let transaction = Transaction {
-            date: NaiveDate::from_ymd_opt(2026, 10, 25).unwrap(),
+            date: Date::new(2026, 10, 25).unwrap(),
             effective_date: None,
             status: TransactionStatus::Cleared,
             payee: Some("Exchange".to_string()),
@@ -986,14 +986,14 @@ mod tests {
 
     #[test]
     fn format_transactions_aligns_amounts_on_every_line() {
-        use chrono::NaiveDate;
+        use jiff::civil::Date;
         use pactole_core::{
             AccountName, Amount, CommodityName, Metadata, Posting, Transaction, TransactionStatus,
         };
         use rust_decimal::Decimal;
 
         let transaction = |account: &str, number: &str| Transaction {
-            date: NaiveDate::from_ymd_opt(2026, 9, 3).unwrap(),
+            date: Date::new(2026, 9, 3).unwrap(),
             effective_date: None,
             status: TransactionStatus::Cleared,
             payee: Some("Carrefour".to_string()),
@@ -1051,7 +1051,7 @@ mod tests {
 
     #[test]
     fn format_transactions_quotes_non_numeric_metadata() {
-        use chrono::NaiveDate;
+        use jiff::civil::Date;
         use pactole_core::{
             AccountName, Amount, CommodityName, Metadata, MetadataKey, Posting, Transaction,
             TransactionStatus,
@@ -1062,7 +1062,7 @@ mod tests {
         meta.insert(MetadataKey::new("fitid").unwrap(), "SGML-1".to_string());
 
         let transaction = Transaction {
-            date: NaiveDate::from_ymd_opt(2026, 9, 3).unwrap(),
+            date: Date::new(2026, 9, 3).unwrap(),
             effective_date: None,
             status: TransactionStatus::Cleared,
             payee: Some("Boulangerie".to_string()),

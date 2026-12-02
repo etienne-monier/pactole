@@ -1,6 +1,6 @@
 use crate::models::balance::Amount;
 use crate::models::names::{AccountName, Metadata};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 // -------------------------------------------------
 // Events
@@ -10,9 +10,9 @@ use chrono::NaiveDate;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Transaction {
     /// Posting date.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Optional effective date, distinct from the posting date.
-    pub effective_date: Option<NaiveDate>,
+    pub effective_date: Option<Date>,
 
     /// Reconciliation status of the transaction.
     pub status: TransactionStatus,

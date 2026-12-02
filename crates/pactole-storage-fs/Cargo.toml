@@ -12,7 +12,7 @@ categories = ["parser-implementations", "finance"]
 
 [dependencies]
 pactole-app.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 pactole-config.workspace = true
 pactole-core.workspace = true
 pactole-syntax.workspace = true

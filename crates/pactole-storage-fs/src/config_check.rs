@@ -275,14 +275,14 @@ mod tests {
         Journal {
             entries: vec![
                 Entry::Open(Open {
-                    date: chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+                    date: jiff::civil::Date::new(2026, 1, 1).unwrap(),
                     account: AccountName::new("Assets:Checking").unwrap(),
                     commodities: Vec::new(),
                     description: None,
                     meta: Default::default(),
                 }),
                 Entry::Commodity(Commodity {
-                    date: chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+                    date: jiff::civil::Date::new(2026, 1, 1).unwrap(),
                     name: CommodityName::new("EUR").unwrap(),
                     meta: Default::default(),
                 }),

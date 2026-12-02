@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 use super::ReportError;
 
@@ -10,16 +10,16 @@ use super::ReportError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Period {
     /// Inclusive first day of the period.
-    start: NaiveDate,
+    start: Date,
     /// Inclusive last day of the period.
-    end: NaiveDate,
+    end: Date,
 }
 
 impl Period {
     /// Builds a period from two inclusive bounds.
     ///
     /// Returns [`ReportError::InvalidPeriod`] when `start` is after `end`.
-    pub fn new(start: NaiveDate, end: NaiveDate) -> Result<Self, ReportError> {
+    pub fn new(start: Date, end: Date) -> Result<Self, ReportError> {
         if start > end {
             return Err(ReportError::InvalidPeriod { start, end });
         }
@@ -27,7 +27,7 @@ impl Period {
     }
 
     /// Builds a one-day period.
-    pub fn single(date: NaiveDate) -> Self {
+    pub fn single(date: Date) -> Self {
         Self {
             start: date,
             end: date,
@@ -35,17 +35,17 @@ impl Period {
     }
 
     /// First day of the period, included.
-    pub fn start(&self) -> NaiveDate {
+    pub fn start(&self) -> Date {
         self.start
     }
 
     /// Last day of the period, included.
-    pub fn end(&self) -> NaiveDate {
+    pub fn end(&self) -> Date {
         self.end
     }
 
     /// Returns whether `date` belongs to the period, both bounds included.
-    pub fn contains(&self, date: NaiveDate) -> bool {
+    pub fn contains(&self, date: Date) -> bool {
         (self.start..=self.end).contains(&date)
     }
 }
@@ -55,22 +55,22 @@ impl Period {
 /// A reference date always covers the whole day: a balance reported as of
 /// `2026-01-31` includes every posting dated `2026-01-31`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ReferenceDate(NaiveDate);
+pub struct ReferenceDate(Date);
 
 impl ReferenceDate {
     /// Builds a reference date.
-    pub fn new(date: NaiveDate) -> Self {
+    pub fn new(date: Date) -> Self {
         Self(date)
     }
 
     /// Returns the calendar day this reference date stands for.
-    pub fn date(&self) -> NaiveDate {
+    pub fn date(&self) -> Date {
         self.0
     }
 }
 
-impl From<NaiveDate> for ReferenceDate {
-    fn from(date: NaiveDate) -> Self {
+impl From<Date> for ReferenceDate {
+    fn from(date: Date) -> Self {
         Self::new(date)
     }
 }
@@ -89,14 +89,14 @@ pub enum ReportScope {
 
 impl ReportScope {
     /// Builds a report scope evaluated at one reference date.
-    pub fn as_of(date: NaiveDate) -> Self {
+    pub fn as_of(date: Date) -> Self {
         Self::AsOf(ReferenceDate::new(date))
     }
 
     /// Builds a report scope covering an inclusive period.
     ///
     /// Returns [`ReportError::InvalidPeriod`] when `start` is after `end`.
-    pub fn over(start: NaiveDate, end: NaiveDate) -> Result<Self, ReportError> {
+    pub fn over(start: Date, end: Date) -> Result<Self, ReportError> {
         Ok(Self::Over(Period::new(start, end)?))
     }
 
@@ -104,7 +104,7 @@ impl ReportScope {
     ///
     /// An [`ReportScope::AsOf`] scope contains every date up to and including
     /// its reference date.
-    pub fn contains(&self, date: NaiveDate) -> bool {
+    pub fn contains(&self, date: Date) -> bool {
         match self {
             Self::AsOf(reference) => date <= reference.date(),
             Self::Over(period) => period.contains(date),
@@ -116,8 +116,8 @@ impl ReportScope {
 mod tests {
     use super::*;
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i32, month: u32, day: u32) -> Date {
+        Date::new(year as i16, month as i8, day as i8).unwrap()
     }
 
     #[test]

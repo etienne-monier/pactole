@@ -9,6 +9,60 @@
 //! report with [`register`] or a render-agnostic [`Report`]. Monetary values
 //! use [`rust_decimal::Decimal`].
 
+use jiff::civil::Date;
+
+/// Parses a Pactole date in the strict `YYYY-MM-DD` form.
+pub fn parse_date(value: &str) -> Result<Date, String> {
+    let bytes = value.as_bytes();
+    if bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !bytes[..4]
+            .iter()
+            .chain(bytes[5..7].iter())
+            .chain(bytes[8..].iter())
+            .all(u8::is_ascii_digit)
+    {
+        return Err(format!("invalid date `{value}`; expected YYYY-MM-DD"));
+    }
+
+    let year = value[0..4]
+        .parse::<i16>()
+        .map_err(|error| error.to_string())?;
+    let month = value[5..7]
+        .parse::<i8>()
+        .map_err(|error| error.to_string())?;
+    let day = value[8..10]
+        .parse::<i8>()
+        .map_err(|error| error.to_string())?;
+    Date::new(year, month, day).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod date_tests {
+    use super::parse_date;
+
+    #[test]
+    fn parses_strict_iso_dates() {
+        assert_eq!(parse_date("2026-01-05").unwrap().to_string(), "2026-01-05");
+    }
+
+    #[test]
+    fn rejects_non_canonical_date_forms() {
+        for value in ["2026-1-5", "2026-01-05T10:00", "26-01-05", ""] {
+            assert!(
+                parse_date(value).is_err(),
+                "accepted invalid date `{value}`"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_calendar_dates() {
+        assert!(parse_date("2026-02-29").is_err());
+    }
+}
+
 /// Declared accounts and their lifecycle.
 mod accounts;
 /// Stable diagnostic codes shared by frontends.

@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use pactole_core::{
     AccountClassification, AccountGrouping, CommodityName, DiffDirection, DiffMode,
     ExpenseGrouping, ExpenseOptions, IncomeGrouping, Period, ReferenceDate, RegisterFilter,
@@ -10,7 +10,7 @@ pub struct ValuationRequest {
     /// Commodity into which report amounts should be valued.
     pub target: CommodityName,
     /// Date at which market prices should be selected.
-    pub at: NaiveDate,
+    pub at: Date,
 }
 
 /// Parameters for a balance-sheet query.
@@ -60,7 +60,7 @@ pub struct NetWorthQuery {
     /// Optional valuation commodity.
     pub target: Option<CommodityName>,
     /// Valuation date; each point is valued at its own date when absent.
-    pub at: Option<NaiveDate>,
+    pub at: Option<Date>,
 }
 
 /// Parameters for a daily income and expense activity query.

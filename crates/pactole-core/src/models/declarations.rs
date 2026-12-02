@@ -1,6 +1,6 @@
 use crate::models::balance::Amount;
 use crate::models::names::{AccountName, CommodityName, Metadata};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 // -------------------------------------------------
 // Declarations
@@ -10,7 +10,7 @@ use chrono::NaiveDate;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Open {
     /// Date on which the account becomes available.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Account being opened.
     pub account: AccountName,
     /// Beancount-style optional list of commodities the account is
@@ -30,7 +30,7 @@ pub struct Open {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Close {
     /// Date on which the account becomes unavailable.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Account being closed.
     pub account: AccountName,
     /// Metadata attached to the directive.
@@ -41,7 +41,7 @@ pub struct Close {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Commodity {
     /// Date of the declaration.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Declared commodity name.
     pub name: CommodityName,
     /// Metadata attached to the directive.
@@ -52,7 +52,7 @@ pub struct Commodity {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Price {
     /// Date of the quote.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Commodity being priced.
     pub base: CommodityName,
     /// Quoted rate and quote commodity, expressed as a positive amount.

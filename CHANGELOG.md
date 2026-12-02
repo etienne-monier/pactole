@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Date handling:** migrated the public date model from the unmaintained
+  `chrono` crate to `jiff`, with strict `YYYY-MM-DD` parsing shared by the
+  parser and frontends. The workspace version is now `0.5.0`.
+
 ### Added
 
 - **Small screens and dark charts:** the top bar moves its secondary actions

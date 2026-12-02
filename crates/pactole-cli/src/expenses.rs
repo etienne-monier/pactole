@@ -2,7 +2,7 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use chrono::{Datelike, Local, NaiveDate};
+use jiff::{Zoned, civil::Date};
 use pactole_app::{ComparisonRequest, ExpensesQuery, ValuationRequest};
 use pactole_config::{ReportOptions, ValidationOptions};
 use pactole_core::{
@@ -17,20 +17,20 @@ use crate::commands::{CompareArg, DiffArg, ExpensesByArg, FormatArg};
 /// Runs the expense-breakdown command and optional period comparison.
 pub(crate) fn run(
     file: PathBuf,
-    from: Option<NaiveDate>,
-    to: Option<NaiveDate>,
+    from: Option<Date>,
+    to: Option<Date>,
     by: ExpensesByArg,
     format: FormatArg,
     depth: Option<NonZeroUsize>,
     uncategorized: bool,
     inactive: bool,
     compare: Option<CompareArg>,
-    compare_from: Option<NaiveDate>,
-    compare_to: Option<NaiveDate>,
+    compare_from: Option<Date>,
+    compare_to: Option<Date>,
     diff: DiffArg,
     reverse_diff: bool,
     convert_to: Option<String>,
-    at: Option<NaiveDate>,
+    at: Option<Date>,
     validation: &ValidationOptions,
     reports: &ReportOptions,
     import_config: Option<&pactole_config::ImportConfig>,
@@ -53,9 +53,8 @@ pub(crate) fn run(
         return ExitCode::FAILURE;
     }
 
-    let to_date = to.unwrap_or_else(|| Local::now().date_naive());
-    let from_date =
-        from.unwrap_or_else(|| NaiveDate::from_ymd_opt(to_date.year(), 1, 1).unwrap_or(to_date));
+    let to_date = to.unwrap_or_else(|| Zoned::now().date());
+    let from_date = from.unwrap_or_else(|| Date::new(to_date.year(), 1, 1).unwrap_or(to_date));
 
     let period = match Period::new(from_date, to_date) {
         Ok(period) => period,

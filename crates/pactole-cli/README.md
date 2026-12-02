@@ -56,7 +56,7 @@ installation (`cargo install --path crates/pactole-cli`).
 - `pactole-core` (validation, register), `pactole-storage-fs`
   (`analyze_file_with_loader_with_options`, `format`), `pactole-import` (OFX
   import), `pactole-config` (layered `pactole.toml`).
-- `clap` (argument parsing), `chrono` (`--from`/`--to` filter dates).
+- `clap` (argument parsing), `jiff` (`--from`/`--to` filter dates).
 - `check` and `register` use the loader-based, positioned analysis of
   `pactole-storage-fs::analysis` so that diagnostics from included files keep
   their provenance; `parse` and `fmt` use the historical strict parser.

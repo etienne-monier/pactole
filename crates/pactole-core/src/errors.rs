@@ -1,6 +1,6 @@
 use crate::diagnostics::DiagnosticCode;
 use crate::models::{AccountName, CommodityName};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use thiserror::Error;
 
@@ -38,7 +38,7 @@ pub enum ValidationError {
         /// Account name involved in the duplicate opening.
         account: AccountName,
         /// Date of the duplicate opening.
-        date: NaiveDate,
+        date: Date,
     },
     /// An account is used or closed while it is not open.
     #[error("account `{account}` is not open on {date}")]
@@ -46,7 +46,7 @@ pub enum ValidationError {
         /// Account name that was used while closed or unopened.
         account: AccountName,
         /// Date of the invalid use.
-        date: NaiveDate,
+        date: Date,
     },
     /// A commodity is declared more than once.
     #[error("commodity `{commodity}` is already declared on {date}")]
@@ -54,7 +54,7 @@ pub enum ValidationError {
         /// Commodity declared more than once.
         commodity: CommodityName,
         /// Date of the duplicate declaration.
-        date: NaiveDate,
+        date: Date,
     },
     /// A commodity is used before being declared.
     #[error("commodity `{commodity}` is not declared on {date}")]
@@ -62,7 +62,7 @@ pub enum ValidationError {
         /// Commodity used before its declaration.
         commodity: CommodityName,
         /// Date of the invalid use.
-        date: NaiveDate,
+        date: Date,
     },
     /// A market price has a zero or negative quote.
     #[error("price for `{base}` must be positive on {date}")]
@@ -70,7 +70,7 @@ pub enum ValidationError {
         /// Commodity being priced.
         base: CommodityName,
         /// Date of the invalid quote.
-        date: NaiveDate,
+        date: Date,
     },
     /// Different quotes are declared for the same pair on the same date.
     #[error("conflicting prices for `{base}` in `{quote}` on {date}: `{first}` and `{second}`")]
@@ -80,7 +80,7 @@ pub enum ValidationError {
         /// Commodity in which the price is quoted.
         quote: CommodityName,
         /// Date of the conflicting quotes.
-        date: NaiveDate,
+        date: Date,
         /// First quote encountered on this date.
         first: Decimal,
         /// Conflicting quote.
@@ -92,7 +92,7 @@ pub enum ValidationError {
         /// Account carrying the invalid transaction cost.
         account: AccountName,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// A transaction-cost annotation has no explicit non-zero posting amount,
     /// or a unit cost cannot be converted to an exactly representable total.
@@ -103,7 +103,7 @@ pub enum ValidationError {
         /// Account carrying the inconsistent transaction cost.
         account: AccountName,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// A payee is declared more than once.
     #[error("payee `{payee}` is already declared")]
@@ -117,7 +117,7 @@ pub enum ValidationError {
         /// Payee used by the transaction.
         payee: String,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// More than one transaction posting has no amount.
     #[error(
@@ -128,7 +128,7 @@ pub enum ValidationError {
         /// Number of postings without an amount.
         count: usize,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// The commodity of an inferred amount cannot be determined uniquely.
     #[error(
@@ -139,7 +139,7 @@ pub enum ValidationError {
         /// Commodities found among the explicitly valued postings.
         commodities: Vec<String>,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// Transaction posting weights do not balance in one commodity.
     #[error(
@@ -152,7 +152,7 @@ pub enum ValidationError {
         /// Non-zero sum of the posting weights.
         sum: Decimal,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// A transaction has non-zero converted weights in more than one commodity.
     #[error(
@@ -163,7 +163,7 @@ pub enum ValidationError {
         /// Non-zero weight sums, ordered by commodity.
         imbalances: Vec<(CommodityName, Decimal)>,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// A posting weight or a sum of transaction weights cannot be represented exactly.
     #[error("transaction weight for `{commodity}` cannot be represented exactly on {date}")]
@@ -171,7 +171,7 @@ pub enum ValidationError {
         /// Commodity whose weight cannot be represented exactly.
         commodity: CommodityName,
         /// Date of the transaction.
-        date: NaiveDate,
+        date: Date,
     },
     /// A posting uses a commodity excluded by the account's opening.
     #[error(
@@ -184,7 +184,7 @@ pub enum ValidationError {
         /// Commodity excluded by the account opening.
         commodity: CommodityName,
         /// Date of the posting.
-        date: NaiveDate,
+        date: Date,
     },
     /// A balance assertion differs from the calculated balance beyond tolerance.
     #[error(
@@ -197,7 +197,7 @@ pub enum ValidationError {
         /// Commodity of the assertion.
         commodity: CommodityName,
         /// Date of the assertion.
-        date: NaiveDate,
+        date: Date,
         /// Expected balance.
         expected: Decimal,
         /// Calculated balance.
@@ -225,7 +225,7 @@ pub enum ValidationError {
         /// Opened account that no transaction nor balance assertion uses.
         account: AccountName,
         /// Date of the opening.
-        date: NaiveDate,
+        date: Date,
     },
     /// A commodity is declared but never used by an amount, a price directive
     /// or an account restriction.
@@ -237,7 +237,7 @@ pub enum ValidationError {
         /// Declared commodity that no amount uses.
         commodity: CommodityName,
         /// Date of the declaration.
-        date: NaiveDate,
+        date: Date,
     },
 }
 
@@ -294,7 +294,7 @@ impl ValidationError {
 mod tests {
     use super::{DiagnosticCode, ValidationError};
     use crate::models::{AccountName, CommodityName};
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use rust_decimal::Decimal;
     use std::collections::HashSet;
 
@@ -302,7 +302,7 @@ mod tests {
     fn every_validation_error() -> Vec<ValidationError> {
         let account = AccountName::new("Assets:Checking").unwrap();
         let commodity = CommodityName::new("EUR").unwrap();
-        let date = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        let date = Date::new(2026, 1, 1).unwrap();
         let payee = "Shop".to_string();
 
         vec![
@@ -418,7 +418,7 @@ mod tests {
                 (CommodityName::new("EUR").unwrap(), Decimal::new(92, 0)),
                 (CommodityName::new("USD").unwrap(), Decimal::new(-100, 0)),
             ],
-            date: NaiveDate::from_ymd_opt(2026, 1, 2).unwrap(),
+            date: Date::new(2026, 1, 2).unwrap(),
         };
 
         assert_eq!(

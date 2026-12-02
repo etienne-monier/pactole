@@ -492,7 +492,7 @@ mod tests {
         BackendCapabilities, BackendError, LedgerSnapshot, LedgerWriter, Revision, WriteRequest,
         WriteResult, WriteTarget,
     };
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use pactole_core::{
         AccountClassification, AccountGrouping, Entry, Journal, Metadata, Open, Transaction,
         TransactionStatus,
@@ -530,8 +530,8 @@ mod tests {
         }
     }
 
-    fn date() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()
+    fn date() -> Date {
+        Date::new(2026, 1, 1).unwrap()
     }
 
     fn journal() -> Journal {
@@ -705,7 +705,7 @@ mod tests {
             posting("Income:Salary", -100),
         ];
         let mut card = transaction();
-        card.date = date().succ_opt().unwrap();
+        card.date = date().tomorrow().ok().unwrap();
         card.postings = vec![
             posting("Expenses:Food", 30),
             posting("Liabilities:Card", -30),
@@ -722,7 +722,7 @@ mod tests {
 
         let flow = application
             .cash_flow(CashFlowQuery {
-                period: pactole_core::Period::new(date(), date().succ_opt().unwrap()).unwrap(),
+                period: pactole_core::Period::new(date(), date().tomorrow().ok().unwrap()).unwrap(),
                 classification: AccountClassification::default(),
                 valuation: None,
             })
@@ -737,7 +737,7 @@ mod tests {
             .net_worth(NetWorthQuery {
                 dates: vec![
                     pactole_core::ReferenceDate::new(date()),
-                    pactole_core::ReferenceDate::new(date().succ_opt().unwrap()),
+                    pactole_core::ReferenceDate::new(date().tomorrow().ok().unwrap()),
                 ],
                 classification: AccountClassification::default(),
                 target: None,

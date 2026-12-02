@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 
 use crate::models::{CommodityName, Journal};
@@ -57,9 +57,9 @@ pub struct MonthFlow {
     /// Calendar month, from 1 to 12.
     pub month: u32,
     /// First day of the month covered by the requested period.
-    pub start: NaiveDate,
+    pub start: Date,
     /// Last day of the month covered by the requested period.
-    pub end: NaiveDate,
+    pub end: Date,
     /// Income, expenses and net result of the month.
     pub flow: FlowAmounts,
 }
@@ -86,7 +86,10 @@ pub fn monthly_flow(
 ) -> CashFlow {
     let mut months = empty_months(period);
     for day in daily_flow(journal, period, classification) {
-        let key = (day.date.year(), day.date.month());
+        let key = (
+            i32::from(day.date.year()),
+            u32::from(day.date.month() as u8),
+        );
         if let Some(month) = months
             .iter_mut()
             .find(|month| (month.year, month.month) == key)
@@ -113,11 +116,11 @@ fn empty_months(period: Period) -> Vec<MonthFlow> {
     loop {
         let next = first_of_next_month(start);
         let end = next
-            .and_then(|next| next.pred_opt())
+            .and_then(|next| next.yesterday().ok())
             .map_or(period.end(), |last| last.min(period.end()));
         months.push(MonthFlow {
-            year: start.year(),
-            month: start.month(),
+            year: i32::from(start.year()),
+            month: u32::from(start.month() as u8),
             start,
             end,
             flow: FlowAmounts::default(),
@@ -131,11 +134,11 @@ fn empty_months(period: Period) -> Vec<MonthFlow> {
 }
 
 /// Returns the first day of the month following `date`.
-fn first_of_next_month(date: NaiveDate) -> Option<NaiveDate> {
+fn first_of_next_month(date: Date) -> Option<Date> {
     if date.month() == 12 {
-        NaiveDate::from_ymd_opt(date.year() + 1, 1, 1)
+        Date::new(date.year() + 1, 1, 1).ok()
     } else {
-        NaiveDate::from_ymd_opt(date.year(), date.month() + 1, 1)
+        Date::new(date.year(), date.month() + 1, 1).ok()
     }
 }
 
@@ -163,8 +166,8 @@ mod tests {
         flow
     }
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i32, month: u32, day: u32) -> Date {
+        Date::new(year as i16, month as i8, day as i8).unwrap()
     }
 
     fn commodity(value: &str) -> CommodityName {
@@ -187,7 +190,7 @@ mod tests {
         }
     }
 
-    fn transaction(on: NaiveDate, postings: Vec<Posting>) -> Entry {
+    fn transaction(on: Date, postings: Vec<Posting>) -> Entry {
         Entry::Transaction(Transaction {
             date: on,
             effective_date: None,

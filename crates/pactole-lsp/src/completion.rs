@@ -9,7 +9,7 @@ use lsp_types::{
     InsertTextFormat, Position, Range, TextEdit,
 };
 
-use chrono::Local;
+use jiff::Zoned;
 use pactole_core::Entry;
 use pactole_storage_fs::{AnalyzedProject, ParsedFile, normalize_lexically};
 
@@ -473,7 +473,7 @@ fn completions_for_context_with_range(
     match ctx {
         CompletionContext::DirectiveKeyword { date_range } => {
             if let Some(range) = date_range {
-                let today = Local::now().date_naive().format("%Y-%m-%d").to_string();
+                let today = Zoned::now().date().to_string();
                 items.push(CompletionItem {
                     label: today.clone(),
                     kind: Some(CompletionItemKind::VALUE),
@@ -823,7 +823,7 @@ mod tests {
         let context = context_at("", 0, &position);
         let items = completions_for_context(&context, &SymbolIndex::default(), None);
 
-        let date = Local::now().date_naive().format("%Y-%m-%d").to_string();
+        let date = Zoned::now().date().to_string();
         let item = items
             .iter()
             .find(|item| item.label == date)
@@ -851,7 +851,7 @@ mod tests {
             &item.text_edit,
             Some(CompletionTextEdit::Edit(TextEdit { range, new_text }))
                 if *range == Range::new(Position::new(0, 0), Position::new(0, 5))
-                    && new_text == &Local::now().date_naive().format("%Y-%m-%d").to_string()
+                    && new_text == &Zoned::now().date().to_string()
         ));
     }
 

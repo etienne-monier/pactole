@@ -252,7 +252,7 @@ pub(crate) fn lower(
 pub(crate) fn select_date(
     record: &ImportRecord,
     fields: &[ImportDateField],
-) -> Option<chrono::NaiveDate> {
+) -> Option<jiff::civil::Date> {
     fields.iter().find_map(|field| match field {
         ImportDateField::Posted => Some(record.date),
         ImportDateField::User => record.date_user,

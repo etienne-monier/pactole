@@ -65,11 +65,11 @@ mod tests {
         AccountName, Amount, CommodityName, Entry, Metadata, Posting, Transaction,
         TransactionStatus,
     };
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use rust_decimal::Decimal;
 
-    fn date(day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 1, day).unwrap()
+    fn date(day: u32) -> Date {
+        Date::new(2026, 1, day as i8).unwrap()
     }
 
     fn eur() -> CommodityName {

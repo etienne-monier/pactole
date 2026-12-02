@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use pactole_core::{
     AccountName, Amount, CommodityName, Metadata, MetadataKey, Posting, Transaction,
     TransactionStatus,
@@ -34,7 +34,7 @@ pub fn migrate_actual_database(
     path: &Path,
     currency: &str,
     opening_equity: &str,
-    opening_date: NaiveDate,
+    opening_date: Date,
     payee_metadata_key: Option<&str>,
 ) -> Result<ActualMigration, ImportError> {
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -442,8 +442,11 @@ fn sanitize_segment(value: &str) -> String {
 }
 
 /// Converts Actual's numeric date representation to a calendar date.
-fn parse_date(value: i64) -> Result<NaiveDate, ImportError> {
-    NaiveDate::parse_from_str(&value.to_string(), "%Y%m%d")
+fn parse_date(value: i64) -> Result<Date, ImportError> {
+    let year = value / 10_000;
+    let month = (value / 100) % 100;
+    let day = value % 100;
+    Date::new(year as i16, month as i8, day as i8)
         .map_err(|e| ImportError::InvalidTransaction(e.to_string()))
 }
 
@@ -472,7 +475,7 @@ fn posting(account: AccountName, number: Decimal, commodity: &CommodityName) -> 
 
 /// Builds a cleared transaction from migrated postings.
 fn transaction(
-    date: NaiveDate,
+    date: Date,
     payee: String,
     narration: Option<String>,
     postings: Vec<Posting>,
@@ -509,8 +512,7 @@ pub fn parse_actual_database(filepath: &Path) -> Result<(), ImportError> {
         filepath,
         "EUR",
         "Equity:Opening",
-        NaiveDate::from_ymd_opt(1970, 1, 1)
-            .ok_or_else(|| ImportError::InvalidTransaction("invalid date".into()))?,
+        Date::new(1970, 1, 1).map_err(|e| ImportError::InvalidTransaction(e.to_string()))?,
         None,
     )?;
     Ok(())

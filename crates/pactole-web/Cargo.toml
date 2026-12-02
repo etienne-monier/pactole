@@ -10,7 +10,7 @@ description = "Local read-only web server for Pactole reports."
 
 [dependencies]
 axum.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 pactole-app.workspace = true
 pactole-config.workspace = true
 pactole-core.workspace = true

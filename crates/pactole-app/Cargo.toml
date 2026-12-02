@@ -11,7 +11,7 @@ keywords = ["accounting", "ledger", "application"]
 categories = ["finance"]
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 pactole-core.workspace = true
 thiserror.workspace = true
 

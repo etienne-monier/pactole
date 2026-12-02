@@ -63,7 +63,7 @@ impl Entry {
     /// dated entry (a stable sort keeps their relative order), so a
     /// payee is always known by the time any transaction is validated,
     /// regardless of where in the file it was declared.
-    pub fn date(&self) -> Option<chrono::NaiveDate> {
+    pub fn date(&self) -> Option<jiff::civil::Date> {
         match self {
             Entry::Open(open) => Some(open.date),
             Entry::Close(close) => Some(close.date),

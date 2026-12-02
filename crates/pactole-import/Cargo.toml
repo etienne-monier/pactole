@@ -11,7 +11,7 @@ keywords = ["accounting", "ledger", "import", "ofx"]
 categories = ["finance", "parser-implementations"]
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 ofx-kit.workspace = true
 pactole-config.workspace = true
 pactole-core.workspace = true

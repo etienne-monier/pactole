@@ -16,7 +16,7 @@ name = "pactole-lsp"
 path = "src/main.rs"
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 clap.workspace = true
 env_logger.workspace = true
 crossbeam-channel.workspace = true

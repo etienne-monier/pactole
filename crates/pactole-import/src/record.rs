@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 
 /// A format-neutral transaction record extracted from an external source
@@ -13,13 +13,13 @@ use rust_decimal::Decimal;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportRecord {
     /// Date the transaction was posted (`DTPOSTED`).
-    pub date: NaiveDate,
+    pub date: Date,
 
     /// Date the user initiated the transaction (`DTUSER`), if supplied.
-    pub date_user: Option<NaiveDate>,
+    pub date_user: Option<Date>,
 
     /// Date the funds became available (`DTAVAIL`), if supplied.
-    pub date_available: Option<NaiveDate>,
+    pub date_available: Option<Date>,
 
     /// Signed amount, relative to the imported (bank/credit card) account: a
     /// negative amount is money leaving that account.
@@ -63,7 +63,7 @@ pub struct ImportRecord {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatementBalance {
     /// Date at which the source reports the balance (`DTASOF`).
-    pub date: NaiveDate,
+    pub date: Date,
     /// Raw balance amount (`BALAMT`).
     pub amount: Decimal,
     /// Statement currency (`CURDEF`).

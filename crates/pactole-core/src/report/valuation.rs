@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 
 use crate::models::{Amount, CommodityName, Entry, Journal};
@@ -17,7 +17,7 @@ pub struct ValuationPrice {
     /// Number of quote units per base unit.
     pub rate: Decimal,
     /// Date of the source price directive.
-    pub date: NaiveDate,
+    pub date: Date,
 }
 
 /// Provenance and incomplete conversions for a valued report.
@@ -26,7 +26,7 @@ pub struct Valuation {
     /// Requested report commodity.
     pub currency: CommodityName,
     /// Date at which prices were selected.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Distinct direct prices used, sorted by base commodity.
     pub prices: Vec<ValuationPrice>,
     /// Commodities that had no direct price to `currency` by `date`.
@@ -44,7 +44,7 @@ pub struct Valuator {
     /// Commodity into which amounts are converted.
     currency: CommodityName,
     /// Latest date eligible for price selection.
-    date: NaiveDate,
+    date: Date,
     /// Latest direct price per source commodity.
     rates: BTreeMap<CommodityName, ValuationPrice>,
     /// Commodities converted during the current scope.
@@ -55,7 +55,7 @@ pub struct Valuator {
 
 impl Valuator {
     /// Creates a valuation context from the journal's market-price directives.
-    pub fn new(journal: &Journal, currency: CommodityName, date: NaiveDate) -> Self {
+    pub fn new(journal: &Journal, currency: CommodityName, date: Date) -> Self {
         let mut rates = BTreeMap::new();
         for entry in journal.entries() {
             let Entry::Price(price) = entry else {
@@ -162,8 +162,8 @@ mod tests {
     use crate::report::{Period, Report, ReportLine, ReportScope, ReportSection};
     use rust_decimal::Decimal;
 
-    fn date(day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 1, day).unwrap()
+    fn date(day: u32) -> Date {
+        Date::new(2026, 1, day as i8).unwrap()
     }
 
     fn commodity(name: &str) -> CommodityName {

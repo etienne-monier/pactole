@@ -4,7 +4,7 @@ use crate::errors::ValidationError;
 use crate::models::{
     AccountName, Amount, CommodityName, Entry, Journal, Transaction, TransactionCostAnnotation,
 };
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -184,7 +184,7 @@ pub fn validate_journal_all_with(journal: Journal, missing: &MissingData) -> Val
     let mut declared_payees: HashSet<String> = HashSet::new();
     // First quote for each dated, directed commodity pair. Identical repeats
     // are harmless; a different value on the same date is contradictory.
-    let mut prices: BTreeMap<(NaiveDate, CommodityName, CommodityName), Decimal> = BTreeMap::new();
+    let mut prices: BTreeMap<(Date, CommodityName, CommodityName), Decimal> = BTreeMap::new();
     // Running balance, per (account, commodity) pair, of every posting
     // seen so far, used to check `balance` assertions.
     let mut running_balances: HashMap<(AccountName, CommodityName), Decimal> = HashMap::new();
@@ -464,8 +464,8 @@ pub fn unused_declarations(journal: &Journal) -> Vec<ValidationIssue> {
 #[must_use = "the unused-declaration issues are only useful when inspected"]
 pub fn unused_declarations_with(journal: &Journal, missing: &MissingData) -> Vec<ValidationIssue> {
     // Declaration name -> (position in `journal`, declaration date).
-    let mut opened_accounts: HashMap<AccountName, (usize, NaiveDate)> = HashMap::new();
-    let mut declared_commodities: HashMap<CommodityName, (usize, NaiveDate)> = HashMap::new();
+    let mut opened_accounts: HashMap<AccountName, (usize, Date)> = HashMap::new();
+    let mut declared_commodities: HashMap<CommodityName, (usize, Date)> = HashMap::new();
     let mut declared_payees: HashMap<String, usize> = HashMap::new();
     let mut used_accounts = HashSet::new();
     let mut used_commodities = HashSet::new();
@@ -986,8 +986,8 @@ mod tests {
         TransactionCostAnnotation, TransactionStatus,
     };
 
-    fn date(y: i32, m: u32, d: u32) -> chrono::NaiveDate {
-        chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    fn date(y: i32, m: u32, d: u32) -> jiff::civil::Date {
+        jiff::civil::Date::new(y as i16, m as i8, d as i8).unwrap()
     }
 
     fn posting(account: &str, amount: Option<(&str, &str)>) -> Posting {
@@ -1002,7 +1002,7 @@ mod tests {
         }
     }
 
-    fn transaction(d: chrono::NaiveDate, postings: Vec<Posting>) -> Transaction {
+    fn transaction(d: jiff::civil::Date, postings: Vec<Posting>) -> Transaction {
         Transaction {
             date: d,
             effective_date: None,
@@ -1018,7 +1018,7 @@ mod tests {
     }
 
     fn transaction_with_payee(
-        d: chrono::NaiveDate,
+        d: jiff::civil::Date,
         payee: &str,
         postings: Vec<Posting>,
     ) -> Transaction {
@@ -1056,11 +1056,11 @@ mod tests {
         })
     }
 
-    fn open(d: chrono::NaiveDate, account: &str) -> Entry {
+    fn open(d: jiff::civil::Date, account: &str) -> Entry {
         open_restricted(d, account, &[])
     }
 
-    fn open_restricted(d: chrono::NaiveDate, account: &str, commodities: &[&str]) -> Entry {
+    fn open_restricted(d: jiff::civil::Date, account: &str, commodities: &[&str]) -> Entry {
         Entry::Open(Open {
             date: d,
             account: AccountName::new(account).unwrap(),
@@ -1073,7 +1073,7 @@ mod tests {
         })
     }
 
-    fn close(d: chrono::NaiveDate, account: &str) -> Entry {
+    fn close(d: jiff::civil::Date, account: &str) -> Entry {
         Entry::Close(Close {
             date: d,
             account: AccountName::new(account).unwrap(),
@@ -1081,7 +1081,7 @@ mod tests {
         })
     }
 
-    fn commodity(d: chrono::NaiveDate, name: &str) -> Entry {
+    fn commodity(d: jiff::civil::Date, name: &str) -> Entry {
         Entry::Commodity(Commodity {
             date: d,
             name: CommodityName::new(name).unwrap(),
@@ -1089,7 +1089,7 @@ mod tests {
         })
     }
 
-    fn price(d: chrono::NaiveDate, base: &str, number: &str, quote: &str) -> Entry {
+    fn price(d: jiff::civil::Date, base: &str, number: &str, quote: &str) -> Entry {
         Entry::Price(Price {
             date: d,
             base: CommodityName::new(base).unwrap(),
@@ -1661,12 +1661,12 @@ mod tests {
         assert_eq!(unrepresentable.into_decimal(), None);
     }
 
-    fn balance(d: chrono::NaiveDate, account: &str, amount: (&str, &str)) -> Entry {
+    fn balance(d: jiff::civil::Date, account: &str, amount: (&str, &str)) -> Entry {
         balance_with_tolerance(d, account, amount, None)
     }
 
     fn balance_with_tolerance(
-        d: chrono::NaiveDate,
+        d: jiff::civil::Date,
         account: &str,
         amount: (&str, &str),
         tolerance: Option<&str>,

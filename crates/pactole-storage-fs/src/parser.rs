@@ -1,9 +1,9 @@
 use crate::errors::PactoleFsStorageError;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use pactole_core::{
     AccountName, Amount, Balance, Close, Commodity, CommodityName, Entry, Metadata, MetadataKey,
     Open, Payee, Posting, Price, Transaction, TransactionCost, TransactionCostAnnotation,
-    TransactionStatus,
+    TransactionStatus, parse_date,
 };
 use rust_decimal::Decimal;
 use std::str::FromStr;
@@ -82,9 +82,9 @@ impl<'src> AstBuilder<'src> {
     }
 
     /// Parses a grammar date node as a calendar date.
-    fn parse_date(&self, node: Node<'_>) -> Result<NaiveDate, PactoleFsStorageError> {
+    fn parse_date(&self, node: Node<'_>) -> Result<Date, PactoleFsStorageError> {
         let text = self.text(node);
-        NaiveDate::parse_from_str(text, "%Y-%m-%d").map_err(|e| {
+        parse_date(text).map_err(|e| {
             self.error(format!(
                 "invalid date `{text}`: {e} (expected a valid calendar date in YYYY-MM-DD format)"
             ))

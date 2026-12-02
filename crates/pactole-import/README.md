@@ -56,7 +56,7 @@ identifier), falling back to `ImportConfig::bank_account`.
 ## Dependencies / boundaries
 
 - `pactole-core` (domain models), `pactole-config` (import settings),
-  `ofx-kit` (OFX decoding and parsing), `chrono`, `rust_decimal` (never `f32`/`f64` for
+  `ofx-kit` (OFX decoding and parsing), `jiff`, `rust_decimal` (never `f32`/`f64` for
   amounts), `thiserror` (structured errors).
 - No dependency on `pactole-storage-fs`, `pactole-syntax`, or tree-sitter.
 - Serializing the produced transactions to `.pactole` text is **not** done

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 use crate::models::{Amount, Entry, Journal};
 
@@ -11,7 +11,7 @@ use super::{Amounts, Period};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DailyFlowDay {
     /// Calendar day of the activity.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Income, represented as a positive amount.
     pub income: Amounts,
     /// Expenses, represented as a positive amount.
@@ -26,7 +26,7 @@ pub fn daily_flow(
     period: Period,
     classification: &AccountClassification,
 ) -> Vec<DailyFlowDay> {
-    let mut days: BTreeMap<NaiveDate, (Amounts, Amounts)> = BTreeMap::new();
+    let mut days: BTreeMap<Date, (Amounts, Amounts)> = BTreeMap::new();
 
     for entry in journal.entries() {
         let Entry::Transaction(transaction) = entry else {
@@ -98,7 +98,7 @@ mod tests {
     }
     fn transaction(date: (i32, u32, u32), postings: Vec<Posting>) -> Entry {
         Entry::Transaction(Transaction {
-            date: NaiveDate::from_ymd_opt(date.0, date.1, date.2).unwrap(),
+            date: Date::new(date.0 as i16, date.1 as i8, date.2 as i8).unwrap(),
             effective_date: None,
             status: TransactionStatus::Cleared,
             payee: None,
@@ -141,8 +141,8 @@ mod tests {
         let days = daily_flow(
             &journal,
             Period::new(
-                NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
-                NaiveDate::from_ymd_opt(2026, 1, 31).unwrap(),
+                Date::new(2026, 1, 1).unwrap(),
+                Date::new(2026, 1, 31).unwrap(),
             )
             .unwrap(),
             &AccountClassification::default(),
@@ -172,7 +172,7 @@ mod tests {
         };
         let days = daily_flow(
             &journal,
-            Period::single(NaiveDate::from_ymd_opt(2026, 1, 2).unwrap()),
+            Period::single(Date::new(2026, 1, 2).unwrap()),
             &AccountClassification::default(),
         );
         assert_eq!(

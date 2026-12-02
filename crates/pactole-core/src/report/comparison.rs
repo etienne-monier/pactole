@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::Datelike;
 use rust_decimal::Decimal;
 
 use crate::models::CommodityName;
@@ -98,15 +97,19 @@ pub fn previous_period(period: Period) -> Option<Period> {
     let start = period.start();
     let end = period.end();
     if is_full_month_period(period) {
-        let months = ((end.year() - start.year()) * 12 + end.month() as i32 - start.month() as i32
+        let months = ((i32::from(end.year()) - i32::from(start.year())) * 12
+            + i32::from(end.month())
+            - i32::from(start.month())
             + 1) as u32;
-        let previous_start = start.checked_sub_months(chrono::Months::new(months))?;
-        let previous_end = start.pred_opt()?;
+        let previous_start = start.checked_sub(jiff::Span::new().months(months)).ok()?;
+        let previous_end = start.yesterday().ok()?;
         return Period::new(previous_start, previous_end).ok();
     }
-    let days = (end - start).num_days() + 1;
-    let previous_end = start.pred_opt()?;
-    let previous_start = previous_end.checked_sub_signed(chrono::Duration::days(days - 1))?;
+    let days = i64::from((end - start).get_days()) + 1;
+    let previous_end = start.yesterday().ok()?;
+    let previous_start = previous_end
+        .checked_sub(jiff::Span::new().days(days - 1))
+        .ok()?;
     Period::new(previous_start, previous_end).ok()
 }
 
@@ -122,7 +125,9 @@ fn is_full_month_period(period: Period) -> bool {
     } else {
         (end.year(), end.month() + 1)
     };
-    chrono::NaiveDate::from_ymd_opt(ny, nm, 1).and_then(|next_month| next_month.pred_opt())
+    jiff::civil::Date::new(ny, nm, 1)
+        .ok()
+        .and_then(|next_month| next_month.yesterday().ok())
         == Some(end)
 }
 
@@ -135,11 +140,13 @@ pub fn periods_have_same_length(left: Period, right: Period) -> bool {
         let month_count = |period: Period| {
             let start = period.start();
             let end = period.end();
-            (end.year() - start.year()) * 12 + end.month() as i32 - start.month() as i32 + 1
+            (i32::from(end.year()) - i32::from(start.year())) * 12 + i32::from(end.month())
+                - i32::from(start.month())
+                + 1
         };
         month_count(left) == month_count(right)
     } else {
-        (left.end() - left.start()).num_days() == (right.end() - right.start()).num_days()
+        (left.end() - left.start()).get_days() == (right.end() - right.start()).get_days()
     }
 }
 
@@ -849,11 +856,11 @@ fn csv_escape(field: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use rust_decimal::Decimal;
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i32, month: u32, day: u32) -> Date {
+        Date::new(year as i16, month as i8, day as i8).unwrap()
     }
 
     fn amounts(number: &str) -> Amounts {

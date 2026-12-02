@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 use crate::models::{AccountName, Entry, Journal};
 
@@ -10,9 +10,9 @@ pub struct AccountDeclaration {
     /// Declared account.
     pub name: AccountName,
     /// Date of the `open` directive.
-    pub opened: NaiveDate,
+    pub opened: Date,
     /// Date of the `close` directive, when the account was closed.
-    pub closed: Option<NaiveDate>,
+    pub closed: Option<Date>,
 }
 
 /// Lists every account opened in the journal, sorted by name.
@@ -52,8 +52,8 @@ mod tests {
     use super::*;
     use crate::models::{Close, Metadata, Open};
 
-    fn date(day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 1, day).unwrap()
+    fn date(day: u32) -> Date {
+        Date::new(2026, 1, day as i8).unwrap()
     }
 
     fn open(day: u32, account: &str) -> Entry {

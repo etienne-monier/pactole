@@ -38,7 +38,7 @@ mod rules;
 
 use std::collections::HashSet;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use pactole_core::Transaction;
 
 pub use crate::actual::{ActualMigration, migrate_actual_database, parse_actual_database};
@@ -87,7 +87,7 @@ pub enum SkipReason {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkippedTransaction {
     /// Date reported by the source.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Signed amount reported by the source.
     pub amount: rust_decimal::Decimal,
     /// Source currency, if available.
@@ -125,7 +125,7 @@ pub struct ImportOutcome {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ImportOptions {
     /// Keep transactions on or after this date.
-    pub from: Option<NaiveDate>,
+    pub from: Option<Date>,
     /// Overrides the configuration value when present.
     pub no_imported_payee: Option<bool>,
     /// Overrides the configuration value when present.

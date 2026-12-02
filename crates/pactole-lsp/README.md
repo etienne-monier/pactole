@@ -218,7 +218,7 @@ never creates the declaration file nor adds the `include` for you.
 
 ## Dependencies / boundaries
 
-- `chrono` (the local date), `clap` (the command line), `lsp-server`,
+- `jiff` (the local date), `clap` (the command line), `lsp-server`,
   `lsp-types` (LSP protocol), `serde`/`serde_json` (JSON
   deserialization), `pactole-storage-fs`, `pactole-syntax`, `pactole-config`.
 - `log` + `env_logger` for debug traces (see below).

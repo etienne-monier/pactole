@@ -1,8 +1,8 @@
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
-use chrono::NaiveDate;
 use clap::{Parser, Subcommand};
+use jiff::civil::Date;
 
 /// Pactole command-line interface.
 #[derive(Debug, Parser)]
@@ -103,12 +103,12 @@ pub(crate) enum Command {
         account: Option<String>,
 
         /// Only show transactions on or after this date (`YYYY-MM-DD`).
-        #[arg(long)]
-        from: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        from: Option<Date>,
 
         /// Only show transactions on or before this date (`YYYY-MM-DD`).
-        #[arg(long)]
-        to: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        to: Option<Date>,
 
         /// Only show transactions whose payee contains this text.
         #[arg(long)]
@@ -143,8 +143,8 @@ pub(crate) enum Command {
         convert_to: Option<String>,
 
         /// Market-price valuation date; defaults to --to or today.
-        #[arg(long, value_name = "DATE", requires = "convert_to")]
-        at: Option<NaiveDate>,
+        #[arg(long, value_name = "DATE", requires = "convert_to", value_parser = pactole_core::parse_date)]
+        at: Option<Date>,
     },
     /// Show the balance sheet of a `.pactole` file at a given date.
     Balance {
@@ -152,8 +152,8 @@ pub(crate) enum Command {
         file: PathBuf,
 
         /// Reference date of the sheet (`YYYY-MM-DD`). Defaults to today.
-        #[arg(long)]
-        date: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        date: Option<Date>,
 
         /// Output format.
         #[arg(long, value_enum, default_value = "text")]
@@ -168,8 +168,8 @@ pub(crate) enum Command {
         convert_to: Option<String>,
 
         /// Market-price valuation date; defaults to --date or today.
-        #[arg(long, value_name = "DATE", requires = "convert_to")]
-        at: Option<NaiveDate>,
+        #[arg(long, value_name = "DATE", requires = "convert_to", value_parser = pactole_core::parse_date)]
+        at: Option<Date>,
     },
 
     /// Show the income statement of a `.pactole` file over a period.
@@ -179,12 +179,12 @@ pub(crate) enum Command {
 
         /// Start of the period (`YYYY-MM-DD`). Defaults to January 1 of the
         /// year containing `--to`.
-        #[arg(long)]
-        from: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        from: Option<Date>,
 
         /// End of the period (`YYYY-MM-DD`). Defaults to today.
-        #[arg(long)]
-        to: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        to: Option<Date>,
 
         /// Grouping of the report.
         #[arg(long, value_enum, default_value = "account")]
@@ -204,8 +204,8 @@ pub(crate) enum Command {
         convert_to: Option<String>,
 
         /// Market-price valuation date; defaults to --to or today.
-        #[arg(long, value_name = "DATE", requires = "convert_to")]
-        at: Option<NaiveDate>,
+        #[arg(long, value_name = "DATE", requires = "convert_to", value_parser = pactole_core::parse_date)]
+        at: Option<Date>,
     },
 
     /// Show the expenses breakdown of a `.pactole` file over a period.
@@ -215,12 +215,12 @@ pub(crate) enum Command {
 
         /// Start of the period (`YYYY-MM-DD`). Defaults to January 1 of the
         /// year containing `--to`.
-        #[arg(long)]
-        from: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        from: Option<Date>,
 
         /// End of the period (`YYYY-MM-DD`). Defaults to today.
-        #[arg(long)]
-        to: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        to: Option<Date>,
 
         /// Grouping of the report.
         #[arg(long, value_enum, default_value = "account")]
@@ -248,12 +248,12 @@ pub(crate) enum Command {
         compare: Option<CompareArg>,
 
         /// Start of the comparison period.
-        #[arg(long)]
-        compare_from: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        compare_from: Option<Date>,
 
         /// End of the comparison period.
-        #[arg(long)]
-        compare_to: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        compare_to: Option<Date>,
 
         /// Difference display mode.
         #[arg(long, value_enum, default_value = "absolute")]
@@ -268,8 +268,8 @@ pub(crate) enum Command {
         convert_to: Option<String>,
 
         /// Market-price valuation date; defaults to --to or today.
-        #[arg(long, value_name = "DATE", requires = "convert_to")]
-        at: Option<NaiveDate>,
+        #[arg(long, value_name = "DATE", requires = "convert_to", value_parser = pactole_core::parse_date)]
+        at: Option<Date>,
     },
     /// Import transactions from an OFX statement into canonical `.pactole`
     /// transaction directives.
@@ -278,8 +278,8 @@ pub(crate) enum Command {
         file: PathBuf,
 
         /// Only import transactions on or after this date (`YYYY-MM-DD`).
-        #[arg(long, value_name = "DATE")]
-        from: Option<NaiveDate>,
+        #[arg(long, value_name = "DATE", value_parser = pactole_core::parse_date)]
+        from: Option<Date>,
 
         /// Path to an existing `.pactole` file used for deduplication.
         #[arg(long, value_name = "PATH")]
@@ -327,8 +327,8 @@ pub(crate) enum Command {
         opening_equity: String,
 
         /// Date of the explicit opening transaction.
-        #[arg(long, default_value = "1970-01-01")]
-        opening_date: NaiveDate,
+        #[arg(long, default_value = "1970-01-01", value_parser = pactole_core::parse_date)]
+        opening_date: Date,
 
         /// Metadata key receiving the original Actual payee, when supplied.
         #[arg(long, value_name = "KEY")]
@@ -353,8 +353,8 @@ pub(crate) enum Command {
         counter_account: String,
 
         /// Date for the initial declarations. Defaults to today.
-        #[arg(long)]
-        date: Option<NaiveDate>,
+        #[arg(long, value_parser = pactole_core::parse_date)]
+        date: Option<Date>,
 
         /// Print the generated ledger instead of creating the ledger file.
         #[arg(long)]

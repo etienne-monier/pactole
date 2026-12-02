@@ -1,7 +1,7 @@
 use crate::models::{
     AccountName, Amount, CommodityName, Entry, Journal, Transaction, TransactionStatus,
 };
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 
 /// Filters used to select which postings are included in a [`register`]
@@ -18,10 +18,10 @@ pub struct RegisterFilter {
     pub account: Option<AccountName>,
 
     /// Only keep transactions on or after this date.
-    pub from: Option<NaiveDate>,
+    pub from: Option<Date>,
 
     /// Only keep transactions on or before this date.
-    pub to: Option<NaiveDate>,
+    pub to: Option<Date>,
 
     /// Only keep transactions whose payee contains this text
     /// (case-insensitive).
@@ -50,7 +50,7 @@ pub struct RegisterFilter {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RegisterEntry {
     /// Date of the transaction containing the matched posting.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Cleared, pending or uncleared status of the transaction.
     pub status: TransactionStatus,
     /// Optional transaction payee.
@@ -201,8 +201,8 @@ mod tests {
     use super::*;
     use crate::models::{Metadata, Posting};
 
-    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    fn date(y: i32, m: u32, d: u32) -> Date {
+        Date::new(y as i16, m as i8, d as i8).unwrap()
     }
 
     fn posting(account: &str, amount: Option<(&str, &str)>) -> Posting {
@@ -218,7 +218,7 @@ mod tests {
     }
 
     fn transaction(
-        d: NaiveDate,
+        d: Date,
         payee: Option<&str>,
         narration: Option<&str>,
         tags: Vec<&str>,
@@ -239,7 +239,7 @@ mod tests {
         })
     }
 
-    fn annotated_transaction(d: NaiveDate, links: Vec<&str>, reference: Option<&str>) -> Entry {
+    fn annotated_transaction(d: Date, links: Vec<&str>, reference: Option<&str>) -> Entry {
         let mut entry = transaction(
             d,
             Some("Payee"),

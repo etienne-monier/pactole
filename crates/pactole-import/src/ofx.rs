@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use ofx_kit::aggregates::CurrencyInfo;
 use ofx_kit::aggregates::TransactionList;
 use ofx_kit::parse_bytes_with_warnings;
@@ -214,17 +214,13 @@ fn collect_balance(
     Ok(())
 }
 
-/// Converts an OFX datetime to a [`NaiveDate`], discarding any time component.
-fn to_naive_date(value: &OfxDateTime) -> Result<NaiveDate, ImportError> {
+/// Converts an OFX datetime to a [`Date`], discarding any time component.
+fn to_naive_date(value: &OfxDateTime) -> Result<Date, ImportError> {
     let datetime = value.as_offset_date_time();
     let date = datetime.date();
 
-    NaiveDate::from_ymd_opt(
-        date.year(),
-        u32::from(date.month() as u8),
-        u32::from(date.day()),
-    )
-    .ok_or_else(|| ImportError::InvalidTransaction(format!("invalid date `{value}`")))
+    Date::new(date.year() as i16, date.month() as i8, date.day() as i8)
+        .map_err(|e| ImportError::InvalidTransaction(format!("invalid date `{value}`: {e}")))
 }
 
 #[cfg(test)]

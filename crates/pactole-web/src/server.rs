@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use chrono::{Datelike, Local, NaiveDate};
+use jiff::{Zoned, civil::Date};
 use pactole_app::{
     Application, ApplicationError, BackendError, BackendOperation, BalanceQuery, CashFlowQuery,
     ComparisonRequest, DailyFlowQuery, Diagnostic, DiagnosticsQuery, ExpensesQuery, IncomeQuery,
@@ -287,7 +287,7 @@ where
         &params,
         &["as_of", "depth", "convert_to", "at", "include_warnings"],
     )?;
-    let date = optional_date(&params, "as_of")?.unwrap_or_else(|| Local::now().date_naive());
+    let date = optional_date(&params, "as_of")?.unwrap_or_else(|| Zoned::now().date());
     let grouping = account_grouping(&params)?;
     let valuation = valuation(&params, date)?;
     let include_warnings = boolean(&params, "include_warnings")?;
@@ -719,7 +719,7 @@ where
             .map(|value| parse_status(value))
             .transpose()?,
     };
-    let default_valuation_date = filter.to.unwrap_or_else(|| Local::now().date_naive());
+    let default_valuation_date = filter.to.unwrap_or_else(|| Zoned::now().date());
     let valuation = valuation(&params, default_valuation_date)?;
     let include_warnings = boolean(&params, "include_warnings")?;
     let application = Arc::clone(&state.application);
@@ -1051,13 +1051,13 @@ fn origin_name(origin: pactole_app::DiagnosticOrigin) -> &'static str {
 }
 
 /// Parses the sorted, unique `dates` list of a series request.
-fn series_dates(params: &HashMap<String, String>) -> Result<Vec<NaiveDate>, ApiError> {
+fn series_dates(params: &HashMap<String, String>) -> Result<Vec<Date>, ApiError> {
     let dates = params
         .get("dates")
         .ok_or_else(|| ApiError::invalid("dates is required"))?
         .split(',')
         .map(|value| {
-            NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            pactole_core::parse_date(value)
                 .map_err(|error| ApiError::invalid(format!("invalid date: {error}")))
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -1140,10 +1140,10 @@ fn reject_depth(params: &HashMap<String, String>) -> Result<(), ApiError> {
     }
 }
 
-fn period_from(params: &HashMap<String, String>) -> Result<(Period, NaiveDate), ApiError> {
-    let to = optional_date(params, "to")?.unwrap_or_else(|| Local::now().date_naive());
-    let from = optional_date(params, "from")?
-        .unwrap_or_else(|| NaiveDate::from_ymd_opt(to.year(), 1, 1).unwrap_or(to));
+fn period_from(params: &HashMap<String, String>) -> Result<(Period, Date), ApiError> {
+    let to = optional_date(params, "to")?.unwrap_or_else(|| Zoned::now().date());
+    let from =
+        optional_date(params, "from")?.unwrap_or_else(|| Date::new(to.year(), 1, 1).unwrap_or(to));
     Period::new(from, to)
         .map(|period| (period, to))
         .map_err(|error| ApiError::invalid(error.to_string()))
@@ -1190,7 +1190,7 @@ fn comparison(
 
 fn valuation(
     params: &HashMap<String, String>,
-    default_date: NaiveDate,
+    default_date: Date,
 ) -> Result<Option<ValuationRequest>, ApiError> {
     match params.get("convert_to") {
         Some(target) => Ok(Some(ValuationRequest {
@@ -1203,20 +1203,17 @@ fn valuation(
     }
 }
 
-fn optional_date(
-    params: &HashMap<String, String>,
-    name: &str,
-) -> Result<Option<NaiveDate>, ApiError> {
+fn optional_date(params: &HashMap<String, String>, name: &str) -> Result<Option<Date>, ApiError> {
     params
         .get(name)
         .map(|value| {
-            NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            pactole_core::parse_date(value)
                 .map_err(|error| ApiError::invalid(format!("invalid {name}: {error}")))
         })
         .transpose()
 }
 
-fn required_date(params: &HashMap<String, String>, name: &str) -> Result<NaiveDate, ApiError> {
+fn required_date(params: &HashMap<String, String>, name: &str) -> Result<Date, ApiError> {
     optional_date(params, name)?.ok_or_else(|| ApiError::invalid(format!("{name} is required")))
 }
 

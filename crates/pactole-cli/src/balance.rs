@@ -2,7 +2,7 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use chrono::{Local, NaiveDate};
+use jiff::{Zoned, civil::Date};
 use pactole_app::{BalanceQuery, ValuationRequest};
 use pactole_config::{ReportOptions, ValidationOptions};
 use pactole_core::{AccountGrouping, ReferenceDate};
@@ -14,15 +14,15 @@ use crate::commands::FormatArg;
 /// Runs the balance-sheet command and renders its report.
 pub(crate) fn run(
     file: PathBuf,
-    date: Option<NaiveDate>,
+    date: Option<Date>,
     format: FormatArg,
     depth: Option<NonZeroUsize>,
     convert_to: Option<String>,
-    at: Option<NaiveDate>,
+    at: Option<Date>,
     validation: &ValidationOptions,
     reports: &ReportOptions,
 ) -> ExitCode {
-    let as_of = ReferenceDate::new(date.unwrap_or_else(|| Local::now().date_naive()));
+    let as_of = ReferenceDate::new(date.unwrap_or_else(|| Zoned::now().date()));
     let grouping = match depth {
         Some(depth) => AccountGrouping::Depth(depth),
         None => AccountGrouping::Full,

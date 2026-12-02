@@ -271,11 +271,11 @@ impl ReportFormat {
 mod tests {
     use super::*;
     use crate::models::{AccountName, Amount, CommodityName};
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use rust_decimal::Decimal;
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i32, month: u32, day: u32) -> Date {
+        Date::new(year as i16, month as i8, day as i8).unwrap()
     }
 
     fn account(name: &str) -> AccountName {

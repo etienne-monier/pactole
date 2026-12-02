@@ -280,11 +280,11 @@ mod tests {
         Amount, CommodityName, Entry, Metadata, Posting, Transaction, TransactionCost,
         TransactionCostAnnotation, TransactionStatus,
     };
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use rust_decimal::Decimal;
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i32, month: u32, day: u32) -> Date {
+        Date::new(year as i16, month as i8, day as i8).unwrap()
     }
 
     fn account(name: &str) -> AccountName {
@@ -307,7 +307,7 @@ mod tests {
         }
     }
 
-    fn transaction(d: NaiveDate, postings: Vec<Posting>) -> Entry {
+    fn transaction(d: Date, postings: Vec<Posting>) -> Entry {
         Entry::Transaction(Transaction {
             date: d,
             effective_date: None,

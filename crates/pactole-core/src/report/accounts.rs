@@ -229,7 +229,7 @@ fn compare_labels(left: &str, right: &str) -> std::cmp::Ordering {
 mod tests {
     use super::*;
     use crate::models::CommodityName;
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use rust_decimal::Decimal;
 
     fn account(name: &str) -> AccountName {
@@ -458,13 +458,13 @@ mod tests {
         );
     }
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i32, month: u32, day: u32) -> Date {
+        Date::new(year as i16, month as i8, day as i8).unwrap()
     }
 
     /// A journal with one single-posting transaction per `(date, account,
     /// number)` triple, all in EUR.
-    fn journal(entries: &[(NaiveDate, &str, &str)]) -> Journal {
+    fn journal(entries: &[(Date, &str, &str)]) -> Journal {
         use crate::models::{Metadata, Posting, Transaction, TransactionStatus};
 
         Journal {

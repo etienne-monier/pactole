@@ -18,7 +18,7 @@
 //! a `journal_file` is configured, since business diagnostics require a
 //! project context.
 
-use chrono::{Local, NaiveDate};
+use jiff::{Zoned, civil::Date};
 use lsp_types::{
     CodeAction, CodeActionKind, CodeActionOrCommand, CodeActionParams, Diagnostic as LspDiagnostic,
     DocumentChanges, OptionalVersionedTextDocumentIdentifier, Position, Range, TextDocumentEdit,
@@ -116,7 +116,7 @@ impl DeclarationKind {
     ///
     /// `date` is the offending transaction's date: an `open` or `commodity`
     /// declaration is dated, a `payee` is not (it has no temporal life cycle).
-    fn directive_line(self, value: &str, date: NaiveDate) -> String {
+    fn directive_line(self, value: &str, date: Date) -> String {
         match self {
             Self::Payee => format!("payee \"{}\"", quote_string(value)),
             Self::Account => format!("{date} open {value}"),
@@ -198,15 +198,15 @@ fn directive_start_line(source: &str, line: u32) -> u32 {
 
 /// Extracts the date of the directive covering `line`, falling back to
 /// today's date when the line carries none.
-fn directive_date(source: &str, line: u32) -> NaiveDate {
+fn directive_date(source: &str, line: u32) -> Date {
     let lines: Vec<&str> = source.lines().collect();
     let start = directive_start_line(source, line) as usize;
 
     lines
         .get(start)
         .and_then(|l| l.get(..10))
-        .and_then(|prefix| NaiveDate::parse_from_str(prefix, "%Y-%m-%d").ok())
-        .unwrap_or_else(|| Local::now().date_naive())
+        .and_then(|prefix| pactole_core::parse_date(prefix).ok())
+        .unwrap_or_else(|| Zoned::now().date())
 }
 
 /// Builds the text edit inserting `directive` at the end of `target_source`.
@@ -355,7 +355,7 @@ pub fn actions_for(
     if let Some(line) = line_at(source, line_number)
         && needs_date(line)
     {
-        let date = Local::now().date_naive().format("%Y-%m-%d").to_string();
+        let date = Zoned::now().date().to_string();
         let edit = TextEdit {
             range: Range::new(Position::new(line_number, 0), Position::new(line_number, 0)),
             new_text: format!("{date} "),

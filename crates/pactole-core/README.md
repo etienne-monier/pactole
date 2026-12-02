@@ -47,7 +47,7 @@ Re-exported from `src/lib.rs`:
 
 ## Dependencies / boundaries
 
-- `chrono` (dates), `rust_decimal` (financial arithmetic — never `f32`/`f64`
+- `jiff` (dates), `rust_decimal` (financial arithmetic — never `f32`/`f64`
   for amounts), `thiserror` (structured errors).
 - Depends on no other workspace crate.
 

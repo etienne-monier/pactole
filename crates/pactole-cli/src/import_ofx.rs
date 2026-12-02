@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use pactole_core::Entry;
 use pactole_storage_fs::FsSourceLoader;
 
@@ -20,7 +20,7 @@ struct FitidLocation {
 /// Options controlling one OFX import invocation.
 pub(crate) struct Options {
     /// Import transactions on or after this date.
-    pub(crate) from: Option<NaiveDate>,
+    pub(crate) from: Option<Date>,
     /// Existing ledger to inspect and optionally append to.
     pub(crate) into: Option<PathBuf>,
     /// Overrides the configured bank account.

@@ -19,8 +19,8 @@ const COMMODITIES: [&str; 2] = ["EUR", "USD"];
 const PAYEES: [&str; 3] = ["Café", "Hôtel du Port", "Boutique"];
 const NARRATIONS: [&str; 3] = ["Dîner", "Courses", ""];
 
-fn date() -> chrono::NaiveDate {
-    chrono::NaiveDate::from_ymd_opt(2026, 1, 2).expect("a valid date")
+fn date() -> jiff::civil::Date {
+    jiff::civil::Date::new(2026, 1, 2).expect("a valid date")
 }
 
 /// Cycles through a random set of whitespace widths, so that no two
