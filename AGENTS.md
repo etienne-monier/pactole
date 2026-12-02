@@ -419,6 +419,11 @@ pactole/
        configured `journal_file` cannot be analyzed (the edit would cover the current file
        only); a no-op rename, a
        non-renamable symbol or a position without a symbol yields an empty result.
+     - Document kinds (`server.rs`, `DocumentKind`): editors may attach the server to every TOML
+       file. A tracked `pactole.toml` (`Config::is_config_file`) only gets configuration
+       completion and reload (no journal analysis, standalone diagnostics, formatting, hover,
+       navigation or code actions; those requests answer `null`); any other `.toml` file is
+       ignored entirely.
      - Completion, code actions, hover, navigation, rename and full-document formatting via
        `textDocument/formatting` are supported. The formatter uses the canonical
        `pactole-storage-fs` formatter and the resolved `[format]` settings, with

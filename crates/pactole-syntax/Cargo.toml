@@ -5,7 +5,6 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 rust-version.workspace = true
 description = "Tolerant tree-sitter-based syntax analysis (spans and diagnostics) for Pactole documents."
 keywords = ["pactole", "tree-sitter", "syntax", "lsp"]

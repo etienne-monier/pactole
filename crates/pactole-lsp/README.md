@@ -98,7 +98,11 @@ Diagnostics (`textDocument/publishDiagnostics`), completion
   completion provider, which offers TOML sections and keys, validation levels,
   and journal accounts, payees, commodities and account roots. The provider
   uses the current open buffer and remains usable while a TOML value is
-  incomplete.
+  incomplete. It follows multi-line arrays and inline tables, and replaces the
+  tail of a value after the cursor. Editors may attach the server to every
+  TOML file: a tracked `pactole.toml` only gets completion (never journal
+  analysis, formatting, hover or navigation), and any other TOML file is
+  ignored.
 - `code_action.rs`: a quick fix that inserts today's date at the beginning of
   an undated `open`, `close`, `commodity`, `balance` or transaction directive,
   plus declaration quick fixes for the `payee-not-declared`,

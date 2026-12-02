@@ -104,28 +104,68 @@ fn context_at(source: &str, offset: usize, position: &Position) -> Context {
         };
     }
 
-    let key_end = line.find('=').unwrap_or(line.len());
-    if key_end == line.len() {
-        let key_text = line.trim();
-        return Context {
-            kind: ContextKind::Key,
+    let unquoted = unquoted_chars(line);
+    let first_equals = unquoted
+        .iter()
+        .find_map(|&(index, c)| (c == '=').then_some(index));
+    let continuation_key = if first_equals.is_none() {
+        open_array_key(&source[..line_start], line)
+    } else {
+        None
+    };
+    // `section` and `key` are what the value belongs to, and `value_start`
+    // is the byte offset in `line` where the value text begins. A value on a
+    // continuation line of a multi-line array belongs to the key of the line
+    // that opened the array, and a value in an inline table belongs to the
+    // innermost `key =` of that table.
+    let (mut section, mut key, mut value_start) = match (first_equals, continuation_key) {
+        (Some(key_end), _) => (
             section,
-            key: None,
-            prefix: key_text.to_string(),
-            range: Range::new(
-                Position::new(
-                    position.line,
-                    position.character.saturating_sub(utf16_len(key_text)),
+            line[..key_end].trim().trim_matches('"').to_string(),
+            key_end + 1,
+        ),
+        (None, Some(key)) => (section, key, 0),
+        (None, None) => {
+            let key_text = line.trim();
+            return Context {
+                kind: ContextKind::Key,
+                section,
+                key: None,
+                prefix: key_text.to_string(),
+                range: Range::new(
+                    Position::new(
+                        position.line,
+                        position.character.saturating_sub(utf16_len(key_text)),
+                    ),
+                    *position,
                 ),
-                *position,
-            ),
-            quoted: false,
-            closed_quote: false,
-        };
+                quoted: false,
+                closed_quote: false,
+            };
+        }
+    };
+    if first_equals.is_some()
+        && line[value_start..].contains('{')
+        && let Some(last_equals) = unquoted
+            .iter()
+            .rev()
+            .find_map(|&(index, c)| (c == '=').then_some(index))
+            .filter(|&index| index + 1 > value_start)
+    {
+        let table = key.clone();
+        key = line[..last_equals]
+            .rsplit(['{', ','])
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .trim_matches('"')
+            .to_string();
+        value_start = last_equals + 1;
+        if section == "import" && (table == "accounts" || table == "rules") {
+            section = format!("import.{table}");
+        }
     }
 
-    let key = line[..key_end].trim().to_string();
-    let value_start = key_end + 1;
     let value = &line[value_start..];
     let comma_offset = value.rfind(',').map_or(0, |index| index + 1);
     let segment = &value[comma_offset..];
@@ -148,6 +188,20 @@ fn context_at(source: &str, offset: usize, position: &Position) -> Context {
     let typed_value = &source[prefix_start..offset];
     let typed_prefix = typed_value.trim_end_matches('"');
     let closed_quote = quoted && (typed_value.contains('"') || line_after.contains('"'));
+    // The rest of the value after the cursor is replaced too, so completing
+    // in the middle of a value does not leave its old tail behind.
+    let suffix_end = if quoted {
+        line_after.find('"').unwrap_or(line_after.len())
+    } else {
+        line_after
+            .find(|c: char| c.is_whitespace() || matches!(c, ',' | ']' | '}' | '#'))
+            .unwrap_or(line_after.len())
+    };
+    let suffix = if typed_value.contains('"') {
+        ""
+    } else {
+        &line_after[..suffix_end]
+    };
     Context {
         kind: ContextKind::Value,
         section,
@@ -158,11 +212,61 @@ fn context_at(source: &str, offset: usize, position: &Position) -> Context {
                 position.line,
                 position.character.saturating_sub(utf16_len(typed_prefix)),
             ),
-            *position,
+            Position::new(position.line, position.character + utf16_len(suffix)),
         ),
         quoted,
         closed_quote,
     }
+}
+
+/// Returns the characters of `line` that are neither inside a string nor in
+/// a trailing comment, with their byte offsets.
+fn unquoted_chars(line: &str) -> Vec<(usize, char)> {
+    let mut in_quote = false;
+    let mut chars = Vec::new();
+    for (index, c) in line.char_indices() {
+        if c == '"' {
+            in_quote = !in_quote;
+        } else if in_quote {
+            continue;
+        } else if c == '#' {
+            break;
+        } else {
+            chars.push((index, c));
+        }
+    }
+    chars
+}
+
+/// Counts the `[` minus the `]` of `line`, ignoring strings and comments.
+fn bracket_balance(line: &str) -> i32 {
+    unquoted_chars(line)
+        .into_iter()
+        .map(|(_, c)| match c {
+            '[' => 1,
+            ']' => -1,
+            _ => 0,
+        })
+        .sum()
+}
+
+/// Returns the key of the array still open at the end of `line`, when `line`
+/// continues a multi-line array started by a `key = [` line of `before`.
+fn open_array_key(before: &str, line: &str) -> Option<String> {
+    let mut balance = bracket_balance(line);
+    for previous in before.lines().rev() {
+        if section_from_line(previous).is_some() {
+            return None;
+        }
+        balance += bracket_balance(previous);
+        let equals = unquoted_chars(previous)
+            .into_iter()
+            .find_map(|(index, c)| (c == '=').then_some(index));
+        if let Some(equals) = equals {
+            return (balance > 0).then(|| previous[..equals].trim().trim_matches('"').to_string());
+        }
+    }
+    None
 }
 
 fn section_from_line(line: &str) -> Option<String> {
@@ -281,6 +385,7 @@ fn section_items(prefix: &str, range: Range) -> Vec<CompletionItem> {
 
 fn value_candidates(section: &str, key: &str, index: &SymbolIndex) -> Vec<String> {
     match (section, key) {
+        ("validation", "unclassified_accounts") => index.accounts_all.iter().cloned().collect(),
         ("validation", _) => ["off", "warn", "error"]
             .into_iter()
             .map(String::from)
@@ -480,5 +585,86 @@ mod tests {
         let items = completion_items(&context, &SymbolIndex::default());
 
         assert!(items.iter().any(|item| item.label == "counter_account"));
+    }
+
+    fn accounts_index() -> SymbolIndex {
+        SymbolIndex {
+            accounts_all: ["Actifs:Compte".to_string(), "Depenses:Divers".to_string()].into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn completes_accounts_on_a_continuation_line_of_a_multi_line_array() {
+        let source = "[reports]\nuncategorized = [\n  \"Depenses:Divers\",\n  \"Act";
+        let position = cursor_position(source);
+        let context = context_at(source, source.len(), &position);
+        let items = completion_items(&context, &accounts_index());
+
+        assert!(items.iter().any(|item| item.label == "Actifs:Compte"));
+    }
+
+    #[test]
+    fn a_closed_multi_line_array_is_not_a_continuation() {
+        let source = "[reports]\nassets = [\n  \"Assets\",\n]\nin";
+        let position = cursor_position(source);
+        let context = context_at(source, source.len(), &position);
+
+        assert_eq!(context.kind, ContextKind::Key);
+    }
+
+    #[test]
+    fn completes_unclassified_accounts_with_journal_accounts() {
+        let source = "[validation]\nunclassified_accounts = [\"Act";
+        let position = cursor_position(source);
+        let context = context_at(source, source.len(), &position);
+        let items = completion_items(&context, &accounts_index());
+
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].label, "Actifs:Compte");
+    }
+
+    #[test]
+    fn completes_accounts_in_an_inline_import_accounts_table() {
+        let source = "[import]\naccounts = { \"123\" = \"Act";
+        let position = cursor_position(source);
+        let context = context_at(source, source.len(), &position);
+        let items = completion_items(&context, &accounts_index());
+
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].label, "Actifs:Compte");
+    }
+
+    #[test]
+    fn completes_payees_in_an_inline_rule() {
+        let source = "[import]\nrules = [{ payee_contains = \"x\", payee = \"Caf";
+        let position = cursor_position(source);
+        let context = context_at(source, source.len(), &position);
+        let index = SymbolIndex {
+            payees: ["Café".to_string()].into(),
+            ..Default::default()
+        };
+        let items = completion_items(&context, &index);
+
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].label, "Café");
+    }
+
+    #[test]
+    fn replaces_the_tail_of_the_value_after_the_cursor() {
+        let source = "[import]\nbank_account = \"Act:Old\"\n";
+        let offset = source.find("Act").unwrap() + 3;
+        let position = Position::new(1, 19);
+        let context = context_at(source, offset, &position);
+        let items = completion_items(&context, &accounts_index());
+
+        let item = items.iter().find(|item| item.label == "Actifs:Compte");
+        assert!(matches!(
+            item.and_then(|item| item.text_edit.as_ref()),
+            Some(CompletionTextEdit::Edit(TextEdit { range, new_text }))
+                if range.start.character == 16
+                    && range.end.character == 23
+                    && new_text == "Actifs:Compte"
+        ));
     }
 }

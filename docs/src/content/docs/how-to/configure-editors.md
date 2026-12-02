@@ -124,6 +124,14 @@ be selected explicitly by putting this directive at the top of `pactole.toml`:
 #:schema ./schemas/pactole.schema.json
 ```
 
+The extension also attaches `pactole-lsp` to TOML files. In the tracked
+`pactole.toml` it suggests the payees, accounts, commodities and account roots
+of your journal (for example in `[[import.rules]]` `payee`, `counter_account`
+or `[reports] uncategorized`), next to Taplo's schema completion. It requires
+`journal_file` to be set in `initialization_options`. It never formats or
+analyzes `pactole.toml` as a journal, and ignores other TOML files. After
+updating the extension, reinstall it with `zed: install dev extension`.
+
 You can format the current document manually with `editor: format`. If Zed
 cannot start the formatter, inspect the error with `zed: open log`.
 

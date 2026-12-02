@@ -214,6 +214,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`pactole.toml` completion in Zed:** the Zed extension now attaches
+  `pactole-lsp` to TOML files, so payees and accounts are suggested in
+  `pactole.toml` next to Taplo's schema completion. The server only serves the
+  tracked `pactole.toml` (completion and configuration reload, never journal
+  analysis or formatting) and ignores every other TOML file. Completion also
+  follows multi-line arrays and inline tables, suggests accounts for
+  `[validation] unclassified_accounts` and replaces the rest of a value after
+  the cursor.
+
 - **Web expense charts:** without a depth, the account chart no longer draws
   each parent account next to its sub-accounts (which counted the same
   amounts several times); the charts use accounts at level 2 while the table

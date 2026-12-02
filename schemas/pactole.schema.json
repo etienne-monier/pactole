@@ -29,6 +29,42 @@
           "description": "Severity of unused declaration checks.",
           "enum": ["off", "warn", "error"],
           "default": "warn"
+        },
+        "config": {
+          "type": "string",
+          "description": "Severity of configuration references that do not match a journal declaration.",
+          "enum": ["off", "warn", "error"],
+          "default": "warn"
+        },
+        "account-unused": {
+          "type": "string",
+          "description": "Severity of unused account declarations; overrides unused.",
+          "enum": ["off", "warn", "error"]
+        },
+        "commodity-unused": {
+          "type": "string",
+          "description": "Severity of unused commodity declarations; overrides unused.",
+          "enum": ["off", "warn", "error"]
+        },
+        "payee-unused": {
+          "type": "string",
+          "description": "Severity of unused payee declarations; overrides unused.",
+          "enum": ["off", "warn", "error"]
+        },
+        "tag-not-active": {
+          "type": "string",
+          "description": "Severity of poptag directives that remove an inactive tag.",
+          "enum": ["off", "warn", "error"]
+        },
+        "unclassified": {
+          "type": "string",
+          "description": "Severity of postings using a configured unclassified account.",
+          "enum": ["off", "warn", "error"],
+          "default": "warn"
+        },
+        "unclassified_accounts": {
+          "$ref": "#/definitions/string-list",
+          "description": "Accounts whose use should be reported as unclassified."
         }
       }
     },
@@ -52,6 +88,22 @@
           "minimum": 1,
           "description": "Column at which posting amounts are aligned.",
           "default": 50
+        },
+        "default_decimal_places": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28,
+          "description": "Default number of decimal places printed for amounts.",
+          "default": 2
+        },
+        "currencies": {
+          "type": "object",
+          "description": "Currency-specific number of decimal places.",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 28
+          }
         }
       }
     },
@@ -65,7 +117,8 @@
         "equity": { "$ref": "#/definitions/string-list", "description": "Roots classified as equity." },
         "income": { "$ref": "#/definitions/string-list", "description": "Roots classified as income." },
         "expenses": { "$ref": "#/definitions/string-list", "description": "Roots classified as expenses." },
-        "uncategorized": { "$ref": "#/definitions/string-list", "description": "Accounts considered uncategorized by the expenses report." }
+        "uncategorized": { "$ref": "#/definitions/string-list", "description": "Accounts considered uncategorized by the expenses report." },
+        "currency": { "type": "string", "description": "Reference commodity for report summaries." }
       }
     },
     "import": {
@@ -84,6 +137,14 @@
         "payee_metadata_key": { "type": "string", "description": "Metadata key preserving the original source payee." },
         "no_imported_payee": { "type": "boolean", "description": "Do not preserve the source payee in transaction metadata.", "default": false },
         "omit_negative_amount": { "type": "boolean", "description": "Omit the negative posting amount and let Pactole infer it.", "default": false },
+        "date_field": {
+          "$ref": "#/definitions/date-field-list",
+          "description": "Ordered OFX fields used as the primary transaction date."
+        },
+        "effective_date_field": {
+          "$ref": "#/definitions/date-field-list",
+          "description": "Optional ordered OFX fields used as the transaction's effective date."
+        },
         "rules": {
           "type": "array",
           "description": "Rules evaluated in order for imported transactions.",
@@ -112,6 +173,14 @@
     "string-list": {
       "type": "array",
       "items": { "type": "string" }
+    },
+    "date-field-list": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": ["posted", "user", "available"]
+      }
     }
   }
 }

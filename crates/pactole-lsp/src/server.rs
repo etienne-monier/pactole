@@ -264,7 +264,9 @@ fn main_loop(
                     // document that triggered the analysis and clear all
                     // project-wide publications.
                     let mut current = HashSet::new();
-                    if let Some(source) = documents.get(&result.uri) {
+                    if document_kind(&config, &result.uri) == DocumentKind::Journal
+                        && let Some(source) = documents.get(&result.uri)
+                    {
                         let file = pactole_storage_fs::analyze_file(source);
                         let path = result.uri.to_file_path().unwrap_or_default();
                         publish_diagnostics(
@@ -310,6 +312,46 @@ fn main_loop(
     Ok(())
 }
 
+/// What a document sent by the client is, from the server's point of view.
+///
+/// The Zed extension attaches the server to TOML files too, so that
+/// `pactole.toml` gets payee and account completion. Every other TOML file
+/// must be left alone, and `pactole.toml` itself must never be analyzed or
+/// formatted as a journal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DocumentKind {
+    /// A `.pactole` journal (or any document that is not TOML).
+    Journal,
+    /// A tracked `pactole.toml` configuration layer.
+    Config,
+    /// Any other TOML file, which the server ignores.
+    Other,
+}
+
+/// Classifies `uri` as a journal, a tracked configuration file or a foreign
+/// TOML file.
+fn document_kind(config: &Config, uri: &Url) -> DocumentKind {
+    let Ok(path) = uri.to_file_path() else {
+        return DocumentKind::Journal;
+    };
+    if config.is_config_file(&path) {
+        DocumentKind::Config
+    } else if path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("toml"))
+    {
+        DocumentKind::Other
+    } else {
+        DocumentKind::Journal
+    }
+}
+
+/// Returns the document URI a request refers to, when it has one.
+fn request_document_uri(request: &LspRequest) -> Option<Url> {
+    let uri = request.params.get("textDocument")?.get("uri")?.as_str()?;
+    Url::parse(uri).ok()
+}
+
 /// Dispatches one LSP request and sends its response.
 fn handle_request(
     request: LspRequest,
@@ -317,6 +359,27 @@ fn handle_request(
     config: &Config,
     documents: &mut Documents,
 ) -> Result<(), Box<dyn Error + Sync + Send>> {
+    let kind = request_document_uri(&request)
+        .map(|uri| document_kind(config, &uri))
+        .unwrap_or(DocumentKind::Journal);
+    // Only completion makes sense outside of a journal: the other features
+    // would analyze or format TOML text as if it were a ledger.
+    if kind != DocumentKind::Journal && request.method != lsp_types::request::Completion::METHOD {
+        let journal_only = [
+            lsp_types::request::CodeActionRequest::METHOD,
+            lsp_types::request::HoverRequest::METHOD,
+            lsp_types::request::GotoDefinition::METHOD,
+            lsp_types::request::References::METHOD,
+            lsp_types::request::Rename::METHOD,
+            lsp_types::request::PrepareRenameRequest::METHOD,
+            lsp_types::request::Formatting::METHOD,
+        ];
+        if journal_only.contains(&request.method.as_str()) {
+            let response = lsp_server::Response::new_ok(request.id, serde_json::Value::Null);
+            connection.sender.send(Message::Response(response))?;
+            return Ok(());
+        }
+    }
     // -----------------------------
     // Code actions
     // -----------------------------
@@ -342,17 +405,17 @@ fn handle_request(
     // -----------------------------
     if request.method == lsp_types::request::Completion::METHOD {
         let params: CompletionParams = serde_json::from_value(request.params)?;
-        let is_config = params
-            .text_document_position
-            .text_document
-            .uri
-            .to_file_path()
-            .ok()
-            .is_some_and(|path| config.is_config_file(&path));
-        let result = if is_config {
-            crate::config_completion::handle_completion(config, documents, params)
-        } else {
-            crate::completion::handle_completion(config, documents, params)
+        let result = match kind {
+            DocumentKind::Config => {
+                crate::config_completion::handle_completion(config, documents, params)
+            }
+            DocumentKind::Other => Ok(lsp_types::CompletionList {
+                is_incomplete: false,
+                items: Vec::new(),
+            }),
+            DocumentKind::Journal => {
+                crate::completion::handle_completion(config, documents, params)
+            }
         };
         match result {
             Ok(result) => {
@@ -537,6 +600,10 @@ fn handle_notification(
         DidOpenTextDocument::METHOD => {
             let params: lsp_types::DidOpenTextDocumentParams = serde_json::from_value(note.params)?;
             let uri = params.text_document.uri;
+            let kind = document_kind(config, &uri);
+            if kind == DocumentKind::Other {
+                return Ok(());
+            }
             // Document contents are never logged: only identifying
             // information (URI) and sizes, to avoid leaking journal data.
             log::debug!(
@@ -546,6 +613,10 @@ fn handle_notification(
             );
             documents.open(uri.clone(), params.text_document.text);
             reload_config_if_tracked(config, documents, &uri);
+            // Without a journal, a configuration file has nothing to analyze.
+            if kind == DocumentKind::Config && config.journal_file.is_none() {
+                return Ok(());
+            }
             if !schedule_analysis(config, documents, &uri, analysis_jobs) {
                 publish_for(connection, config, documents, published, &uri)?;
             }
@@ -557,12 +628,19 @@ fn handle_notification(
             let params: lsp_types::DidChangeTextDocumentParams =
                 serde_json::from_value(note.params)?;
             let uri = params.text_document.uri;
+            let kind = document_kind(config, &uri);
+            if kind == DocumentKind::Other {
+                return Ok(());
+            }
             // Full-document sync: the last (and only) content change carries
             // the whole new text (see `documents.rs`'s module docs).
             if let Some(change) = params.content_changes.into_iter().next_back() {
                 log::debug!("didChange: uri={} len={}", uri, change.text.len());
                 documents.change(uri.clone(), change.text);
                 reload_config_if_tracked(config, documents, &uri);
+                if kind == DocumentKind::Config && config.journal_file.is_none() {
+                    return Ok(());
+                }
                 if !schedule_analysis(config, documents, &uri, analysis_jobs) {
                     publish_for(connection, config, documents, published, &uri)?;
                 }
@@ -574,23 +652,17 @@ fn handle_notification(
         DidCloseTextDocument::METHOD => {
             let params: lsp_types::DidCloseTextDocumentParams =
                 serde_json::from_value(note.params)?;
+            if document_kind(config, &params.text_document.uri) == DocumentKind::Other {
+                return Ok(());
+            }
             log::debug!("didClose: uri={}", params.text_document.uri);
             documents.close(&params.text_document.uri);
             // Clear diagnostics for the now-closed document.
             publish_diagnostics(connection, &params.text_document.uri, Vec::new())?;
             published.remove(&params.text_document.uri);
-            let config_changed =
-                reload_config_if_tracked(config, documents, &params.text_document.uri);
+            reload_config_if_tracked(config, documents, &params.text_document.uri);
             if config.journal_file.is_some() {
                 schedule_analysis(config, documents, &params.text_document.uri, analysis_jobs);
-            } else if config_changed {
-                publish_for(
-                    connection,
-                    config,
-                    documents,
-                    published,
-                    &params.text_document.uri,
-                )?;
             }
         }
         _ => {}
@@ -715,6 +787,7 @@ fn collect_diagnostics(
 
     if let Some(mut publications) = project_publications {
         if !publications.contains_key(uri)
+            && document_kind(config, uri) == DocumentKind::Journal
             && let Some(source) = documents.get(uri)
         {
             let file = pactole_storage_fs::analyze_file(source);
@@ -733,6 +806,9 @@ fn collect_diagnostics(
         log::warn!("no analysis available for {uri}, clearing all published diagnostics");
         return HashMap::new();
     };
+    if document_kind(config, uri) != DocumentKind::Journal {
+        return HashMap::new();
+    }
     let file = pactole_storage_fs::analyze_file(source);
     let path = uri.to_file_path().unwrap_or_default();
     let publications = HashMap::from([(uri.clone(), standalone_diagnostics(&file, &path))]);

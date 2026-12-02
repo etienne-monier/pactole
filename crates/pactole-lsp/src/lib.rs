@@ -19,7 +19,8 @@
 //! `journal_file` or at the workspace root), overridden by the
 //! `initializationOptions` `validation` key (see [`config`]).
 //!
-//! Completion for both `.pactole` and tracked `pactole.toml` files, code actions, hover, navigation (`textDocument/definition`,
+//! Completion for both `.pactole` and tracked `pactole.toml` files (the latter
+//! only gets completion; other TOML files are ignored), code actions, hover, navigation (`textDocument/definition`,
 //! `textDocument/references`), rename (`textDocument/prepareRename`,
 //! `textDocument/rename`) and full-document formatting
 //! (`textDocument/formatting`) are supported for editor assistance.

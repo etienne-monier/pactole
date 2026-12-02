@@ -5,7 +5,6 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 rust-version.workspace = true
 description = "Command-line interface for Pactole, a plain-text double-entry accounting ledger."
 keywords = ["accounting", "ledger", "cli", "finance"]

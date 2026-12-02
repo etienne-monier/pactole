@@ -130,8 +130,12 @@ args = ["lsp", "stdio"]
 
 [[language]]
 name = "toml"
-language-servers = ["taplo"]
+language-servers = ["taplo", "pactole-lsp"]
 ```
+
+Adding `pactole-lsp` (declared as in step 2) lets `pactole.toml` complete
+payees and accounts from your journal. The server ignores every other TOML
+file.
 
 The repository includes a `.taplo.toml` which associates `pactole.toml` with
 [`schemas/pactole.schema.json`](../../schemas/pactole.schema.json). Taplo will
