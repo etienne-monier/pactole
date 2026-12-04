@@ -2167,6 +2167,35 @@ fn check_ignores_unused_declarations_when_they_are_turned_off() {
 }
 
 #[test]
+fn register_infers_amounts_for_an_undeclared_payee_when_warned() {
+    let dir = unique_temp_dir("register-payee-warn");
+    let ledger = dir.join("ledger.pactole");
+    std::fs::write(
+        &ledger,
+        UNDECLARED_PAYEE_JOURNAL.replace("Expenses:Food 10 EUR", "Expenses:Food"),
+    )
+    .unwrap();
+    std::fs::write(dir.join("pactole.toml"), "[validation]\npayee = \"warn\"\n").unwrap();
+
+    let output = pactole_cmd()
+        .args(["register", ledger.to_str().unwrap(), "--format", "json"])
+        .output()
+        .expect("failed to run pactole-cli");
+
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let entries: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(entries[1]["account"], "Expenses:Food");
+    assert_eq!(entries[1]["amount"]["number"], "10");
+    assert_eq!(entries[1]["amount"]["commodity"], "EUR");
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn check_reads_the_project_configuration_next_to_the_journal() {
     let dir = unique_temp_dir("check-project-config");
     let ledger = dir.join("ledger.pactole");

@@ -385,7 +385,9 @@ pub fn validate_journal_all_with(journal: Journal, missing: &MissingData) -> Val
                     &declared_payees,
                     missing,
                 );
-                let has_transaction_errors = !transaction_errors.is_empty();
+                let has_transaction_errors = transaction_errors
+                    .iter()
+                    .any(|error| !is_payee_not_declared(error));
                 for error in transaction_errors {
                     issues.push(ValidationIssue {
                         input_index: *input_index,
@@ -564,6 +566,12 @@ pub fn unused_declarations_with(journal: &Journal, missing: &MissingData) -> Vec
         .collect()
 }
 
+/// Whether an error only reports an undeclared payee, which leaves the
+/// transaction's postings valid.
+fn is_payee_not_declared(error: &ValidationError) -> bool {
+    matches!(error, ValidationError::PayeeNotDeclared { .. })
+}
+
 /// Validates payee, account, commodity and balancing invariants of a transaction.
 fn validate_transaction(
     transaction: &mut Transaction,
@@ -634,7 +642,9 @@ fn validate_transaction(
         }
     }
 
-    if !errors.is_empty() {
+    // An undeclared payee is configurable and does not affect the postings:
+    // the transaction is still balanced so that its amounts are inferred.
+    if errors.iter().any(|error| !is_payee_not_declared(error)) {
         return errors;
     }
 
@@ -1453,6 +1463,45 @@ mod tests {
         let inferred = transaction.postings[1].amount.as_ref().unwrap();
         assert_eq!(inferred.number, "92".parse().unwrap());
         assert_eq!(inferred.commodity.as_str(), "EUR");
+    }
+
+    #[test]
+    fn an_undeclared_payee_does_not_prevent_auto_balancing() {
+        let report = validate_journal_all(Journal {
+            entries: vec![
+                open(date(2024, 1, 1), "Assets:Checking"),
+                open(date(2024, 1, 1), "Expenses:Food"),
+                commodity(date(2024, 1, 1), "EUR"),
+                Entry::Transaction(transaction_with_payee(
+                    date(2024, 1, 5),
+                    "Unknown",
+                    vec![
+                        posting("Assets:Checking", Some(("-10", "EUR"))),
+                        posting("Expenses:Food", None),
+                    ],
+                )),
+                balance(date(2024, 1, 10), "Expenses:Food", ("10", "EUR")),
+            ],
+        });
+
+        assert!(
+            matches!(
+                errors_of(&report).as_slice(),
+                [ValidationError::PayeeNotDeclared { .. }]
+            ),
+            "{:?}",
+            report.issues
+        );
+        let inferred = report
+            .journal
+            .entries
+            .iter()
+            .find_map(|entry| match entry {
+                Entry::Transaction(transaction) => transaction.postings[1].amount.clone(),
+                _ => None,
+            })
+            .expect("the missing amount should be inferred");
+        assert_eq!(inferred.number, "10".parse().unwrap());
     }
 
     #[test]

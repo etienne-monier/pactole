@@ -220,6 +220,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Undeclared payees and inferred amounts:** a transaction whose payee is not
+  declared (`[validation] payee = "warn"`) is now still balanced, so its
+  omitted posting amount is inferred and shown by the register instead of being
+  empty. It also counts in the running balances used by `balance` assertions.
+
 - **`pactole.toml` completion in Zed:** the Zed extension now attaches
   `pactole-lsp` to TOML files, so payees and accounts are suggested in
   `pactole.toml` next to Taplo's schema completion. The server only serves the
